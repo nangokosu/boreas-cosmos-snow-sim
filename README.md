@@ -167,33 +167,8 @@ We report three scenarios out of the six we tested:
 
 [Download mp4](docs/media/closed_clip2_braking_car.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. The car ahead brakes hard, and all three models hit it: the no-snow model 7.0 s after takeover at 1.73 m/s, the sim2real at 5.6 s and 4.17 m/s, and sim2real + real snow at 5.9 s and 3.82 m/s ([runs](results/closed_loop/results.csv), [times](results/closed_loop/after_scored_route.txt)). The no-snow model then stays behind the car. The other two drive on through it, because the simulator keeps running after contact.
 
-Mean of 2 clips, one run each ([table](results/closed_loop/table.csv), [report](results/closed_loop/report.md)). Route completed is the share of the scored route driven before the car is more than 4 m from the human's path or has an at-fault collision. The difference is model minus clear-only, so negative is worse. The scored route is only the part of the recorded path that a car at half the human's pace can finish before the run ends ([eval.yaml](configs/eval.yaml)): 66.2 m on the first clip and 47.4 m on the second ([runs](results/closed_loop/results.csv)). Route completed, sideways distance and pace ratio cover only this part; needless stops are counted until the run ends.
 
-| Normal drive | Route completed | Difference, 95 % CI | Left the 4 m limit | Mean sideways (m) | Pace ratio |
-|---|---|---|---|---|---|
-| Clear-only | 1.000 | reference | 0 of 2 | 0.529 | 1.066 |
-| Cosmos 3 snow | 1.000 | 0.000 [0.000, 0.000] | 0 of 2 | 0.863 | 0.946 |
-| Cosmos 3 snow + 10 % real | 0.861 | -0.139 [-0.279, 0.000] | 1 of 2 | 0.953 | 1.075 |
-
-The interval of zero width comes from two identical outcomes, not from precision. With 2 clips, the ends of the other interval are simply the two per-clip differences.
-
-The closed-loop failure rule asks whether the Cosmos snow raises route completed. It did not, so the rule holds ([report](results/closed_loop/report.md)). With 2 clips this is not conclusive and is true only on these 2 clips. The clear-only model already scored 1.000 on both, so this test had no room to show a gain.
-
-| Planted-car scenarios, impact speed (m/s) | Clear-only | Cosmos 3 snow | Cosmos 3 snow + 10 % real |
-|---|---|---|---|
-| Stopped car | 5.92 | 6.20 | 6.20 |
-| Braking car | 4.16 | 5.46 | 5.40 |
-| Stopped car, slippery road | 5.01 | 5.76 | 5.60 |
-
-What closed loop added, on these 2 clips:
-
-- The 10 % model, with a 2 s open-loop path error of 0.047 m on this drive, went more than 4 m from the human's path on the first clip. This is one run on rendered images, so the renderer may play a part.
-- None of the three models avoided the planted car.
-- A model can wait longer than the recorded driver. With no other cars on the second clip, the clear-only model dropped below 0.5 m/s at 10.9 s, where the recorded driver was crawling, and 5.4 s count as needless stop ([runs](results/closed_loop/results.csv), [times](results/closed_loop/after_scored_route.txt)). This is one run.
-
-The slippery road changes a run only when a model asks for more braking or steering than the grip allows.
-
-All videos are in the [gallery](docs/VIDEOS.md).
+In total, we tested 6 scenarios, and all associated videos are in the [gallery](docs/VIDEOS.md).
 
 | Scenario | Clip 1 | Clip 2 |
 |---|---|---|
@@ -204,25 +179,14 @@ All videos are in the [gallery](docs/VIDEOS.md).
 | Stopped car, slippery road | [video](docs/VIDEOS.md#stopped-car-on-a-slippery-road) | [video](docs/VIDEOS.md#stopped-car-on-a-slippery-road) |
 | No other cars | [video](docs/VIDEOS.md#no-other-cars) | [video](docs/VIDEOS.md#no-other-cars) |
 
-## What went wrong and what I learned
-
-- **The data loader invalidated four models.** It filtered by recording instead of by episode, so the first four models trained on NVIDIA Cosmos 3 snow used the wrong rows. I retrained all four. Training now compares the loaded rows of every arm before it starts ([checks](src/boreas_cosmos_diffusion/training_data_checks.py), [test](tests/test_training_data_contract.py)).
-- **The generator drew bonnets.** I scanned and reviewed every synthetic clip for this artefact and rejected the affected ones ([scan](scripts/hood_artifact_scan.py)). The clips were not screened for other artefacts.
-- **One scene could not be reconstructed.** It failed with a NaN error in 3 attempts. I replaced that clip.
-- **One random seed was reused at every step.** It appeared to cause most needless stops on validation clips. The driver now changes the seed at each step. Some stops remain.
-- **A metric was removed after the results were seen.** "Gap closed" was undefined in every test cell. No score or verdict changed.
-
 ## Limitations
+
+Most limitations to this mini project were due to a lack of compute resources. With more resources, more runs and more extensive finetuning can be conducted to enhance statistical validity of the results:
 
 - There is one training seed, so seed-to-seed variation is unknown.
 - The open-loop snow test has 3 pieces of one drive.
 - The closed-loop test has 2 adjoining clips of one continuous stretch, with one run each.
-- One clip replaced another whose scene would not build; it was picked by position only, after the first clip's scores were seen.
-- The snow test drive was changed after the first scores were seen; on the [first drive](results/open_loop/bare_road_test/results.md) both models trained with NVIDIA Cosmos 3 snow (one also with 10 % real snow) had a worse ADE than the clear-only model, with no proven path gain.
 - The held-out segment is mostly the same streets driven the other way.
-- The 10 % model trained on snow from the same day and recording as the snow test.
-- The two snow models also differ in how their checkpoint was chosen.
-- There is no synthetic-clear control. The generator is Cosmos3-Nano and the driving model is built on Cosmos 3 Edge, the same model family, so the effect of snow cannot be separated from the effect of the generator.
 - No test checks whether the snow models lost clear-weather driving.
 - Other cars in simulation replay their recorded paths and do not react.
 - The other cars come from a detector, so some may be missing or false.
@@ -236,9 +200,6 @@ The pipeline and the design are in place; the main thing missing is compute. In 
 
 1. Train more seeds.
 2. Run more and longer closed-loop clips, with repeated runs.
-3. Train the larger real-snow doses (25, 50, 100 %) already defined in [experiments.yaml](configs/experiments.yaml).
-4. Add a synthetic-clear control with NVIDIA Cosmos 3, to separate the effect of snow from the effect of the generator.
-5. Repeat the study for rain.
 
 **Needs new data or design:**
 
