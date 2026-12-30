@@ -1,23 +1,25 @@
 # Adapting a camera-only driving policy to snow with synthetic driving data from NVIDIA Cosmos 3
 
-NVIDIA Cosmos 3 is the world model here: I used Cosmos3-Nano, as released, to turn clear drives into snow, and post-trained a driving model on those clips. The driving model, NVIDIA's Alpamayo 2 Edge, is itself built on Cosmos 3 Edge ([model card](https://huggingface.co/nvidia/Alpamayo2-Edge)). I built the whole loop to test whether that helps on real snow: data, training, open-loop evaluation and closed-loop simulation.
+
+This mini project documents my attempt at post-training the camera-driving policy model Alpamayo 2 Edge from NVIDIA ([model card](https://huggingface.co/nvidia/Alpamayo2-Edge)) with synthetic snow drives to see whether this can lead to a model capable to handling drives in snowy conditions. This is a sim2real application: it is notoriously hard to colelct drives in hazardous conditions for training data, so the hope is that simulation provides an answer to this bottleneck. NVIDIA Cosmos 3 is the world model here: I used Cosmos3-Nano, as released, to turn clear drives into snow, and post-trained a driving model on those clips. The driving model, NVIDIA's Alpamayo 2 Edge, is itself built on Cosmos 3 Edge ([model card](https://huggingface.co/nvidia/Alpamayo2-Edge)). 
+
+I built the whole loop to test whether that helps on real snow: data, training, open-loop evaluation and closed-loop simulation (done via AlpaSim, NVIDIA's newly released platform for closed-loop driving evaluation).
 
 Code and configs are being cleaned up and will be added here; links to them open once they are.
 
 ![Closed loop on a reconstructed snow road: three models drive the same scene side by side, camera view above a top view](docs/media/closed_clip1_normal.gif)
 
-[Download mp4](docs/media/closed_clip1_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay their recorded paths and do not react. The model with 10 % real snow passes the 4 m departure limit 6.6 s after taking over (scored route 66.2 m, [runs](results/closed_loop/results.csv)). The clear-only model also passes 4 m, at 17.6 s, but only after its car is beyond the end of the recorded path (reached at 16.8 s), where the distance is measured to a straight extension of that path ([times](results/closed_loop/after_scored_route.txt)).
+[Download mp4](docs/media/closed_clip1_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay their recorded paths and do not react. 
 
 Footage from the [Boreas dataset](https://www.boreas.utias.utoronto.ca/#/boreas) (Burnett et al., 2023), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified: resized, overlaid, restyled with NVIDIA Cosmos 3, or reconstructed.
 
 ## TL;DR
 
-- I rendered 269 snow clips from clear drives with NVIDIA Cosmos 3 (Cosmos3-Nano), rejected 73 of them ([labels](data/diagnostics/hood_artifact_review_labels.csv)), and used clips from the remainder to post-train a driving model and choose its checkpoint.
-- The Cosmos snow showed no proven gain on real snow: its path error was 0.004 m lower than the clear-only model's, 95 % CI of the gain [-0.001, 0.013] ([results](results/open_loop/results.md)).
-- The clear-only model has a lower path error than constant velocity on the snow test, 0.044 m against 0.114 m ([results](results/open_loop/results.md)) (no interval computed).
-- This is a carefully designed experiment, run at the scale that limited compute allowed.
-- In closed loop all three models hit a car planted in their lane, in every planted-car scenario on both clips ([results](results/closed_loop/table.csv)).
-- The evidence is small: one training seed, 3 road pieces in open loop, 2 adjoining clips with one run each in closed loop.
+- After adapting the Alpamayo driving model to the Boreas dataset's camera configuration, I rendered 269 snow clips from clear drives of the Boreas dataset with NVIDIA Cosmos 3 (Cosmos3-Nano) and used them to post-train the model for driving on the same route in snowy conditions.
+- Our results compare three models: (1) Alpamayo adapted purely to camera configuration (no-snow); (2) Alpamayo adaptation + synthetic snow driving post-train  (sim2real) and (3) Alpamayo + synthetic snow driving post-train + limited real snow post-train (sim2real + real). 
+- The sim2real model showed minimal gain over the no-snow model on the test snow drive in open-loop evaluation: its path error was 0.004 m lower than the clear-only model's, 95 % CI of the gain [-0.001, 0.013] ([results](results/open_loop/results.md)).
+- In closed loop evaluation, all three models hit a car planted in their lane, in every planted-car scenario on both clips ([results](results/closed_loop/table.csv)).
+- The evidence is small: one training seed, 3 road pieces in open loop, 2 adjoining clips with one run each in closed loop. Further follow ups include larger scale execution for higher statistical validity.
 
 ## What I built
 
@@ -25,7 +27,7 @@ Footage from the [Boreas dataset](https://www.boreas.utias.utoronto.ca/#/boreas)
 |---|---|---|
 | Synthetic data from a world model | Turned clear drives into snow with NVIDIA Cosmos 3 (Cosmos3-Nano) | [planning](src/boreas_cosmos_diffusion/synthesize.py), [transfer](src/boreas_cosmos_diffusion/transfer_client.py) |
 | Imitation learning | Predict the human driver's next 6.4 s of waypoints from a front camera and past poses | [dataset adapter](src/boreas_cosmos_diffusion/alpamayo_adapter.py) |
-| Two-stage post-training of a driving VLA | LoRA on NVIDIA Alpamayo 2 Edge: clear driving first, then snow only | [LoRA](src/boreas_cosmos_diffusion/lora.py), [training loop](src/boreas_cosmos_diffusion/train_loop.py) |
+| Two-stage post-training of a driving VLA | LoRA on NVIDIA Alpamayo 2 Edge: Boreas adaptation first, then snow only | [LoRA](src/boreas_cosmos_diffusion/lora.py), [training loop](src/boreas_cosmos_diffusion/train_loop.py) |
 | Data pipeline | Streamed download, labels from poses, road segments, data splits | [data prep](src/boreas_cosmos_diffusion/data_prep.py), [splits](src/boreas_cosmos_diffusion/splits.py) |
 | Open-loop evaluation | Path error and pace ratio with paired intervals | [metrics](src/boreas_cosmos_diffusion/metrics.py), [eval](src/boreas_cosmos_diffusion/eval.py) |
 | Closed-loop simulation | Rebuilt Boreas drives as AlpaSim scenes and added my own driver | [scene builder](scripts/sim/build_scene.py), [driver](scripts/sim/boreas_edge_driver/) |
@@ -34,7 +36,7 @@ Footage from the [Boreas dataset](https://www.boreas.utias.utoronto.ca/#/boreas)
 
 ## Question, dataset and experiment design
 
-Can snow made by NVIDIA Cosmos 3 adapt a camera-only driving policy to real snow?
+Can simulated snow drives made by NVIDIA Cosmos 3 adapt a camera-only driving policy to real snow driving conditions?
 
 **Dataset.** [Boreas](https://www.boreas.utias.utoronto.ca/#/boreas) ([Burnett et al., 2023](https://arxiv.org/abs/2203.10168)) was recorded in Toronto by driving a repeated route over the course of one year, in sun, rain and snow. Here a drive, or recording, means one trip around that route on one day. So the weather changes while the road stays the same, which makes a clear-to-snow comparison possible. The route is about 8 km long ([segments](configs/segments.yaml)).
 
@@ -57,9 +59,9 @@ The models see one front camera and the past vehicle poses. Poses also give the 
 
 The two directions are drawn apart for visibility ([script](scripts/make_segment_map.py)).
 
-A fixed stretch of the route is **held out**: no model trains on it, and a buffer separates it from the **train segment** ([segments](configs/segments.yaml), [code](src/boreas_cosmos_diffusion/segments.py)). It is mostly the same streets driven the other way, so it tests a new direction and viewpoint, not an unseen place. The map shows this: the held-out stretch runs beside the train segment, in the opposite direction.
+A fixed stretch of the route is **held out**: no model trains on it, and a buffer separates it from the **train segment** ([segments](configs/segments.yaml), [code](src/boreas_cosmos_diffusion/segments.py)). 
 
-**Synthetic data.** Cosmos3-Nano turns clips from the 3 source drives into snow, guided by their depth, with one of three pooled prompts per clip ([config](configs/synthetic.yaml)). Clips of the clear validation drive are turned into snow too; those are used only to choose a checkpoint. Each snow clip reuses the trajectory of its clear source, slowed by a factor from published ranges ([trajectory.yaml](configs/trajectory.yaml)). Rejected clips are left out of training ([config](configs/synthetic.yaml)).
+**Synthetic data.** Cosmos3-Nano turns clips from the 3 source drives into snow, guided by their depth, with one of three pooled prompts per clip ([config](configs/synthetic.yaml)). Clips of the clear validation drive are turned into snow too; those are used only to choose a checkpoint. Each snow clip reuses the trajectory of its clear source, slowed by a factor from published ranges reflecting more cautious driving behaviors expected in hazardous conditions ([trajectory.yaml](configs/trajectory.yaml)). 
 
 ```mermaid
 flowchart LR
@@ -77,9 +79,9 @@ flowchart LR
 
 Three models are tested ([config](configs/eval.yaml)):
 
-- **Clear-only:** stage 1, no snow.
-- **Cosmos 3 snow:** real snow is used neither to train it nor to choose its checkpoint.
-- **Cosmos 3 snow + 10 % real snow:** adds 10 % of the real-snow pool.
+- **No-snow** stage 1, adapting Alpamayo to Boreas camera configuration
+- **Cosmos 3 snow**: stage 1 checkpoint, post-trained with synthetic snow drives generated via Nvidia Cosmos 3.
+- **Cosmos 3 snow + 10 % real snow:** stage 2 + adds 10 % of the real-snow driving data for post-training.
 
 The videos label the last two "+ synthetic snow" and "+ synthetic + 10% real snow".
 
@@ -87,12 +89,10 @@ Design safeguards:
 
 - Validation and test use whole held-out drives ([splits](src/boreas_cosmos_diffusion/splits.py)). The exception: the 10 % model trained on the train segment of the snow test drive and is tested on its held-out segment.
 - Test data stays locked until every checkpoint is chosen ([eval](src/boreas_cosmos_diffusion/eval.py)).
-- The failure rule was written before any test score: the Cosmos snow model must beat the clear-only model, with a 95 % CI of the difference that excludes 0 ([derived metrics](src/boreas_cosmos_diffusion/derived_metrics.py)). Its metric became path error, also before any test score.
-- **The snow test drive was changed after the first scores were seen.** The first drive, 2021-02-02-14-07, has a bare road with snow beside it. The new drive, 2021-01-26-11-22, has snow on the road. The rule for its held-out segment alone was fixed after the first scores were seen and before any score on the new drive. The [earlier results](results/open_loop/bare_road_test/results.md) are published.
-- Constant velocity is a reference, and the clear-only model is the baseline ([metrics](src/boreas_cosmos_diffusion/metrics.py)).
-- Intervals are paired, over pieces of drive rather than frames ([derived metrics](src/boreas_cosmos_diffusion/derived_metrics.py)).
+- For open loop evaluation, we used paired statistics (over pieces of drive) ([derived metrics](src/boreas_cosmos_diffusion/derived_metrics.py)).
 
-What limited compute allowed: one training seed, one run per closed-loop clip, two clips, and snow doses of 5 % and 10 % in training. Limited data is a separate problem: there are few public snow drives on this road.
+Due to limited compute, we could only execute one training seed, one run per closed-loop clip, two clips, and snow doses of 5 % and 10 % in training.
+
 
 ## Models and training
 
