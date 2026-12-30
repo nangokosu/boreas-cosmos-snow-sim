@@ -29,6 +29,7 @@ Footage from the [Boreas dataset](https://www.boreas.utias.utoronto.ca/#/boreas)
 | Data pipeline | Streamed download, labels from poses, road segments, data splits | [data prep](src/boreas_cosmos_diffusion/data_prep.py), [splits](src/boreas_cosmos_diffusion/splits.py) |
 | Open-loop evaluation | Path error and pace ratio with paired intervals | [metrics](src/boreas_cosmos_diffusion/metrics.py), [eval](src/boreas_cosmos_diffusion/eval.py) |
 | Closed-loop simulation | Rebuilt Boreas drives as AlpaSim scenes and added my own driver | [scene builder](scripts/sim/build_scene.py), [driver](scripts/sim/boreas_edge_driver/) |
+| Car detection for simulation | AlpaSim needs the other cars' tracked boxes and has no detector, so I added CenterPoint and a tracker | [detector](scripts/sim/detect_vehicles.py), [tracker](scripts/sim/vehicle_tracks.py) |
 | Evaluation rigour | Locked test data, a settings hash check, checks on what each model trained on | [data checks](src/boreas_cosmos_diffusion/training_data_checks.py), [tests](tests/) |
 
 ## Question, dataset and experiment design
@@ -153,6 +154,16 @@ Two validation checks support the basics. On validation snow, constant velocity 
 
 A recorded drive becomes a scene in four steps: convert camera, lidar and poses to NVIDIA's NCore format, detect cars in the lidar, reconstruct with NuRec, and run it in AlpaSim with my driver ([guide](docs/CLOSED_LOOP.md)). The car then moves where the model's plan takes it, and the camera image follows.
 
+### Solving a missing piece: finding the other cars
+
+AlpaSim can replay the other cars in a scene, but it has no car detector: it needs each car's tracked box as input. The hand-labelled boxes of Boreas that I found cover a different drive. Without boxes the recorded traffic could not be replayed as cars that a model can hit. So I built the missing step around CenterPoint, a pretrained lidar detector:
+
+- **Adapted it to Boreas.** CenterPoint was trained on nuScenes, which uses a different lidar. I converted the lidar frames and chose the lidar history, intensity scale and score threshold on the labelled drive, without retraining ([detector](scripts/sim/detect_vehicles.py), [settings](configs/closed_loop.yaml)).
+- **Turned boxes into cars.** My tracker joins the boxes of each scan into one path per car and checks them against the camera image ([tracker](scripts/sim/vehicle_tracks.py)). AlpaSim then replays these cars.
+- **Measured it.** On a separate stretch of the labelled drive, 69 % of its boxes matched a labelled vehicle, and it found 75 % of the labelled vehicles within 54 m, or 95 % of those within 20 m ([scores](results/closed_loop/car_detector_scores.csv)). A match means that the box centres are at most 2 m apart. This is one summer drive without snow, so accuracy in snow is unknown.
+
+### Scenarios and results
+
 The six scenarios reported here: normal drive, stopped car in the lane, braking car ahead, slippery road, stopped car on a slippery road, and no other cars.
 
 ![Closed loop second clip: three models on the same reconstructed road](docs/media/closed_clip2_normal.gif)
@@ -163,9 +174,9 @@ The six scenarios reported here: normal drive, stopped car in the lane, braking 
 
 [Download mp4](docs/media/closed_clip1_stopped_car.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. A failure: all three models hit the stopped car. The simulator keeps running after contact. First contact comes 1.0 s after takeover on the first clip and 1.4 to 1.5 s on the second ([times](results/closed_loop/after_scored_route.txt)), so this scene may be too hard to separate the models.
 
-![Real camera beside the AlpaSim render of the same drive](docs/media/reconstruction_vs_real.gif)
+![Closed loop with a car ahead that brakes hard: all three models hit it, the clear-only model at the lowest speed](docs/media/closed_clip2_braking_car.gif)
 
-[Download mp4](docs/media/reconstruction_vs_real.mp4?raw=true). A validation scene: recorded camera beside the render.
+[Download mp4](docs/media/closed_clip2_braking_car.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. The car ahead brakes hard, and all three models hit it: the clear-only model 7.0 s after takeover at 1.73 m/s, the Cosmos snow model at 5.6 s and 4.17 m/s, and the 10 % model at 5.9 s and 3.82 m/s ([runs](results/closed_loop/results.csv), [times](results/closed_loop/after_scored_route.txt)). The clear-only model then stays behind the car. The other two drive on through it, because the simulator keeps running after contact.
 
 Mean of 2 clips, one run each ([table](results/closed_loop/table.csv), [report](results/closed_loop/report.md)). Route completed is the share of the scored route driven before the car is more than 4 m from the human's path or has an at-fault collision. The difference is model minus clear-only, so negative is worse. The scored route is only the part of the recorded path that a car at half the human's pace can finish before the run ends ([eval.yaml](configs/eval.yaml)): 66.2 m on the first clip and 47.4 m on the second ([runs](results/closed_loop/results.csv)). Route completed, sideways distance and pace ratio cover only this part; needless stops are counted until the run ends.
 
@@ -225,6 +236,7 @@ All videos are in the [gallery](docs/VIDEOS.md).
 - There is no synthetic-clear control. The generator is Cosmos3-Nano and the driving model is built on Cosmos 3 Edge, the same model family, so the effect of snow cannot be separated from the effect of the generator.
 - No test checks whether the snow models lost clear-weather driving.
 - Other cars in simulation replay their recorded paths and do not react.
+- The other cars come from a detector, so some may be missing or false.
 - Rendered views break up far from the recorded path.
 
 ## Next steps
