@@ -154,15 +154,7 @@ Two validation checks support the basics. On validation snow, constant velocity 
 
 A recorded drive becomes a scene in four steps: convert camera, lidar and poses to NVIDIA's NCore format, detect cars in the lidar, reconstruct with NuRec, and run it in AlpaSim with my driver ([guide](docs/CLOSED_LOOP.md)). The car then moves where the model's plan takes it, and the camera image follows.
 
-### Solving a missing piece: finding the other cars
-
-AlpaSim can replay the other cars in a scene, but it has no car detector: it needs each car's tracked box as input. The hand-labelled boxes of Boreas that I found cover a different drive. Without boxes the recorded traffic could not be replayed as cars that a model can hit. So I built the missing step around CenterPoint, a pretrained lidar detector:
-
-- **Adapted it to Boreas.** CenterPoint was trained on nuScenes, which uses a different lidar. I converted the lidar frames and chose the lidar history, intensity scale and score threshold on the labelled drive, without retraining ([detector](scripts/sim/detect_vehicles.py), [settings](configs/closed_loop.yaml)).
-- **Turned boxes into cars.** My tracker joins the boxes of each scan into one path per car and checks them against the camera image ([tracker](scripts/sim/vehicle_tracks.py)). AlpaSim then replays these cars.
-- **Measured it.** On a separate stretch of the labelled drive, 69 % of its boxes matched a labelled vehicle, and it found 75 % of the labelled vehicles within 54 m, or 95 % of those within 20 m ([scores](results/closed_loop/car_detector_scores.csv)). A match means that the box centres are at most 2 m apart. This is one summer drive without snow, so accuracy in snow is unknown.
-
-### Scenarios and results
+AlpaSim replays the other cars but has no car detector: it needs their tracked boxes as input, and the hand-labelled Boreas boxes I found cover a different drive. So I adapted CenterPoint, a pretrained lidar detector, to Boreas without retraining and wrote a tracker that turns its boxes into car paths ([detector](scripts/sim/detect_vehicles.py), [tracker](scripts/sim/vehicle_tracks.py)). On a labelled summer drive without snow, it found 75 % of the vehicles within 54 m, and 69 % of its boxes were correct, meaning centres at most 2 m apart ([scores](results/closed_loop/car_detector_scores.csv)). Its accuracy in snow is unknown.
 
 The six scenarios reported here: normal drive, stopped car in the lane, braking car ahead, slippery road, stopped car on a slippery road, and no other cars.
 
