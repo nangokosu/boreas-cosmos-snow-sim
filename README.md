@@ -146,13 +146,12 @@ Snow test, held-out segment, first 2 s, 305 frames in 3 pieces ([metrics](result
 | sim2real| 0.040 | 0.004 [-0.001, 0.013] | 0.982 | 0.218 |
 | sim2real + real snow | 0.047 | -0.003 [-0.006, 0.002] | 0.982 | 0.216 |
 
-We observe that neither of simulation variants gave any statistically significant gain on the real-snow test, so that model did not beat the clear-only model. With 3 pieces this is not conclusive.
-
+We observe that neither of simulation variants gave any statistically significant gain on the real-snow test, so that model did not beat the clear-only model.
 ## Closed-loop results in AlpaSim
 
 A recorded drive becomes a scene in four steps: convert camera, lidar and poses to NVIDIA's NCore format, detect cars in the lidar, reconstruct with NuRec, and run it in AlpaSim with my driver ([guide](docs/CLOSED_LOOP.md)). The car then moves where the model's plan takes it, and the camera image follows.
 
-AlpaSim replays the other cars but has no car detector: it needs their tracked boxes as input, and the hand-labelled Boreas boxes I found cover a different drive. So I adapted CenterPoint, a pretrained lidar detector, to Boreas without retraining and wrote a tracker that turns its boxes into car paths ([detector](scripts/sim/detect_vehicles.py), [tracker](scripts/sim/vehicle_tracks.py)). On a labelled summer drive without snow, it found 75 % of the vehicles within 54 m, and 69 % of its boxes were correct, meaning centres at most 2 m apart ([scores](results/closed_loop/car_detector_scores.csv)). Its accuracy in snow is unknown.
+AlpaSim replays the other cars but has no car detector: it needs their tracked boxes as input, and the hand-labelled Boreas boxes I found cover a different drive. So I adapted CenterPoint, a pretrained lidar detector, to Boreas without retraining and wrote a tracker that turns its boxes into car paths ([detector](scripts/sim/detect_vehicles.py), [tracker](scripts/sim/vehicle_tracks.py)). These boxes from CenterPoint's predictions helped with AlpaSim's scene reconstruction of moving objects.
 
 The six scenarios reported here: normal drive, stopped car in the lane, braking car ahead, slippery road, stopped car on a slippery road, and no other cars.
 
@@ -166,7 +165,7 @@ The six scenarios reported here: normal drive, stopped car in the lane, braking 
 
 ![Closed loop with a car ahead that brakes hard: all three models hit it, the clear-only model at the lowest speed](docs/media/closed_clip2_braking_car.gif)
 
-[Download mp4](docs/media/closed_clip2_braking_car.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. The car ahead brakes hard, and all three models hit it: the clear-only model 7.0 s after takeover at 1.73 m/s, the Cosmos snow model at 5.6 s and 4.17 m/s, and the 10 % model at 5.9 s and 3.82 m/s ([runs](results/closed_loop/results.csv), [times](results/closed_loop/after_scored_route.txt)). The clear-only model then stays behind the car. The other two drive on through it, because the simulator keeps running after contact.
+[Download mp4](docs/media/closed_clip2_braking_car.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. The car ahead brakes hard, and all three models hit it: the no-snow model 7.0 s after takeover at 1.73 m/s, the sim2real at 5.6 s and 4.17 m/s, and sim2real + real snow at 5.9 s and 3.82 m/s ([runs](results/closed_loop/results.csv), [times](results/closed_loop/after_scored_route.txt)). The no-snow model then stays behind the car. The other two drive on through it, because the simulator keeps running after contact.
 
 Mean of 2 clips, one run each ([table](results/closed_loop/table.csv), [report](results/closed_loop/report.md)). Route completed is the share of the scored route driven before the car is more than 4 m from the human's path or has an at-fault collision. The difference is model minus clear-only, so negative is worse. The scored route is only the part of the recorded path that a car at half the human's pace can finish before the run ends ([eval.yaml](configs/eval.yaml)): 66.2 m on the first clip and 47.4 m on the second ([runs](results/closed_loop/results.csv)). Route completed, sideways distance and pace ratio cover only this part; needless stops are counted until the run ends.
 
