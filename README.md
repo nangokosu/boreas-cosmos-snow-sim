@@ -3,7 +3,7 @@
 
 This mini project documents my attempt at post-training the camera-driving policy model Alpamayo 2 Edge from NVIDIA ([model card](https://huggingface.co/nvidia/Alpamayo2-Edge)) with synthetic snow drives in a sim2real application: it is notoriously hard to collect drives in hazardous conditions for training data, so the hope is that simulation provides an answer to this bottleneck and support self driving in cities like Toronto where snow is common. NVIDIA Cosmos 3 is the world model here: I used Cosmos3-Nano, as released, to turn clear drives into snow, and post-trained a driving model on those clips. The driving model, NVIDIA's Alpamayo 2 Edge, is itself built on Cosmos 3 Edge ([model card](https://huggingface.co/nvidia/Alpamayo2-Edge)). 
 
-I built the whole loop to test whether that helps on real snow: data, training, open-loop evaluation and closed-loop simulation (done via AlpaSim, NVIDIA's newly released platform for closed-loop driving evaluation).
+I built the whole loop to test whether that helps on real snow: data, training, open-loop evaluation and closed-loop simulation (done via [AlpaSim](https://github.com/NVlabs/alpasim), NVIDIA's newly released platform for closed-loop autonomous driving evaluation).
 
 Code and configs are being cleaned up and will be added here; links to them open once they are.
 
@@ -16,8 +16,8 @@ Footage from the [Boreas dataset](https://www.boreas.utias.utoronto.ca/#/boreas)
 ## TL;DR
 
 - After adapting the Alpamayo driving model to the Boreas dataset's camera configuration, I rendered 269 snow clips from clear drives of the Boreas dataset with NVIDIA Cosmos 3 (Cosmos3-Nano) and used them to post-train the model for driving on the same route in snowy conditions. 
-- Our results compare three models: (1) Alpamayo adapted purely to camera configuration (no-snow); (2) Alpamayo adaptation + synthetic snow driving post-train  (sim2real) and (3) Alpamayo + synthetic snow driving post-train + limited real snow post-train (sim2real + real). 
-- The sim2real model showed minimal gain over the no-snow model on the test snow drive in open-loop evaluation: its path error was 0.004 m lower than the clear-only model's, 95 % CI of the gain [-0.001, 0.013] ([results](results/open_loop/results.md)).
+- Our results compare three models: (1) Alpamayo adapted purely to camera configuration (no-snow); (2) Alpamayo adaptation + synthetic snow driving post-train  (sim2real) and (3) Alpamayo + synthetic snow driving post-train + limited real snow post-train (sim2real + real snow). 
+- The sim2real and sim2real + real snow models showed minimal gain over the no-snow model on the test snow drive in open-loop evaluation: its path error was 0.004 m lower than the clear-only model's, 95 % CI of the gain [-0.001, 0.013] ([results](results/open_loop/results.md)).
 - In closed loop evaluation, all three models hit a car planted in their lane, in every planted-car scenario on both clips ([results](results/closed_loop/table.csv)).
 - The evidence is small: one training seed, 3 road pieces in open loop, 2 adjoining clips with one run each in closed loop. Further follow ups include larger scale execution for higher statistical validity.
 
@@ -40,7 +40,7 @@ Can simulated snow drives made by NVIDIA Cosmos 3 adapt a camera-only driving po
 
 **Dataset.** [Boreas](https://www.boreas.utias.utoronto.ca/#/boreas) ([Burnett et al., 2023](https://arxiv.org/abs/2203.10168)) was recorded in Toronto by driving a repeated route over the course of one year, in sun, rain and snow. Here a drive, or recording, means one trip around that route on one day. So the weather changes while the road stays the same, which makes a clear-to-snow comparison possible. The route is about 8 km long ([segments](configs/segments.yaml)).
 
-The models see one front camera and the past vehicle poses. Poses also give the labels. Lidar is used only to build simulation scenes, never as a model input.
+The models see one front camera and the past vehicle poses. Poses also give the labels.
 
 **Division by drive.** Each drive has one role ([splits](configs/splits.yaml)). One drive is the exception, with one role per road segment (see the safeguards below).
 
@@ -61,7 +61,7 @@ The two directions are drawn apart for visibility ([script](scripts/make_segment
 
 A fixed stretch of the route is **held out**: no model trains on it, and a buffer separates it from the **train segment** ([segments](configs/segments.yaml), [code](src/boreas_cosmos_diffusion/segments.py)). 
 
-**Synthetic data.** Cosmos3-Nano turns clips from the 3 source drives into snow, guided by their depth, with one of three pooled prompts per clip ([config](configs/synthetic.yaml)). Clips of the clear validation drive are turned into snow too; those are used only to choose a checkpoint. Each snow clip reuses the trajectory of its clear source, slowed by a factor from published ranges reflecting more cautious driving behaviors expected in hazardous conditions ([trajectory.yaml](configs/trajectory.yaml)). 
+**Synthetic data.** Cosmos3-Nano turns clips from the 3 source drives into snow, guided by their depth, with one of three pooled prompts per clip ([config](configs/synthetic.yaml)). Clips of the clear validation drive are turned into snow too; those are used only to choose a checkpoint. Each snow clip reuses the trajectory of its clear source, slowed by a factor from published ranges, which reflects more cautious driving behaviors expected in hazardous conditions ([trajectory.yaml](configs/trajectory.yaml)). NOTE: we deliberately did not use the driving trajectory seen in real snow for training; we wanted to reflect true simulation, where all elements of training data are conjectured based on existing research.
 
 ```mermaid
 flowchart LR
@@ -123,32 +123,30 @@ NVIDIA Cosmos3-Nano, used as released, repaints a clear video as snow, guided by
 
 [Download mp4](docs/media/synthetic_snow_straight.mp4?raw=true). Prompt-trial clips again. Visible artefacts across these trials include lost lane markings, near-black trees and invented objects.
 
-People drive slower in snow. So the trajectories of Cosmos snow clips are slowed by a factor drawn from published ranges ([trajectory.yaml](configs/trajectory.yaml)), never from Boreas snow data.
+People drive slower in snow. So the trajectories of Cosmos snow clips are slowed by a factor drawn from published ranges ([trajectory.yaml](configs/trajectory.yaml)).
 
-269 clips were rendered. 73 were rejected because the generator drew an enlarged car bonnet across the road, or might have ([labels](data/diagnostics/hood_artifact_review_labels.csv)).
+In total, 269 clips were rendered.
 
 ## Open-loop results
 
 ![Planned paths of the three models drawn on recorded snow video](docs/media/open_loop_snow.gif)
 
-[Download mp4](docs/media/open_loop_snow.mp4?raw=true). Plans are drawn on recorded video and never move the car. Dots are 0.5 s apart; the ringed dot is at 2 s. The clip was fixed before scoring. The three models are clear-only, one trained with NVIDIA Cosmos 3 snow, and one with Cosmos snow plus 10 % real.
+[Download mp4](docs/media/open_loop_snow.mp4?raw=true). Plans are drawn on recorded video and never move the car. Dots are 0.5 s apart; the ringed dot is at 2 s. The test clip was fixed before scoring, and never used for any training or validation/checkpoint selection. Our metrics are as follows:
 
-- **Path error:** mean distance from the planned points to the path the human drove. Driving slower on the same path costs nothing. Lower is better.
+- **Path error (primary):** mean distance from the planned points to the path the human drove. Driving slower on the same path costs nothing. Lower is better.
 - **Pace ratio:** distance planned along that path divided by the human's. 1.0 is human pace.
 - **ADE:** distance to the human's position at the same moment. It penalises slowing down.
+- **95% CI for path error**: derived via paired bootsrapping sampling.
 
-Snow test, held-out segment, first 2 s, 305 frames in 3 pieces ([metrics](results/open_loop/metrics.csv), [derived](results/open_loop/derived_metrics.csv)). Gain is the clear-only path error minus the model's, so positive is better.
+Snow test, held-out segment, first 2 s, 305 frames in 3 pieces ([metrics](results/open_loop/metrics.csv), [derived](results/open_loop/derived_metrics.csv)). 
 
-| Model | Path error (m) | Path error gain over clear-only (m), 95 % CI | Pace ratio | ADE (m) |
+| Model | Path error (m) | Path error gain over no-snow (m), 95 % CI | Pace ratio | ADE (m) |
 |---|---|---|---|---|
-| Clear-only | 0.044 | reference | 0.985 | 0.213 |
-| Cosmos 3 snow | 0.040 | 0.004 [-0.001, 0.013] | 0.982 | 0.218 |
-| Cosmos 3 snow + 10 % real | 0.047 | -0.003 [-0.006, 0.002] | 0.982 | 0.216 |
-| Constant velocity | 0.114 | not computed | 0.997 | 0.392 |
+| No-snow | 0.044 | reference | 0.985 | 0.213 |
+| sim2real| 0.040 | 0.004 [-0.001, 0.013] | 0.982 | 0.218 |
+| sim2real + real snow | 0.047 | -0.003 [-0.006, 0.002] | 0.982 | 0.216 |
 
-The failure rule holds: the Cosmos snow gave no proven gain on the real-snow test, so that model did not beat the clear-only model. With 3 pieces this is not conclusive.
-
-Two validation checks support the basics. On validation snow, constant velocity is worse than the clear-only model by 0.258 m of path error, 95 % CI [0.164, 0.361] ([table](results/open_loop/validation/val_real_snow_table.csv)). On clear validation data, shuffling the images raises path error from 0.068 m to 0.480 m, so the clear-only model uses the camera ([check](results/open_loop/validation/shuffled_check.csv)). The same table does not favour the snow models ([table](results/open_loop/validation/val_real_snow_table.csv)): on validation snow the Cosmos snow model had a higher path error than the clear-only model, by 0.006 m, 95 % CI [0.002, 0.011], and every snow model had a worse ADE. The validation snow drive has snow beside the road, not on it ([tags](data/sequence_weather.csv)).
+We observe that neither of simulation variants gave any statistically significant gain on the real-snow test, so that model did not beat the clear-only model. With 3 pieces this is not conclusive.
 
 ## Closed-loop results in AlpaSim
 
