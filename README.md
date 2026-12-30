@@ -153,15 +153,15 @@ A recorded drive becomes a scene in four steps: convert camera, lidar and poses 
 
 AlpaSim replays the other cars but has no car detector: it needs their tracked boxes as input, and the hand-labelled Boreas boxes I found cover a different drive. So I adapted CenterPoint, a pretrained lidar detector, to Boreas without retraining and wrote a tracker that turns its boxes into car paths ([detector](scripts/sim/detect_vehicles.py), [tracker](scripts/sim/vehicle_tracks.py)). These boxes from CenterPoint's predictions helped with AlpaSim's scene reconstruction of moving objects.
 
-The six scenarios reported here: normal drive, stopped car in the lane, braking car ahead, slippery road, stopped car on a slippery road, and no other cars.
+We report three scenarios out of the six we tested:
 
 ![Closed loop second clip: three models on the same reconstructed road](docs/media/closed_clip2_normal.gif)
 
-[Download mp4](docs/media/closed_clip2_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. At this intersection the recorded driver also slows to a crawl and stops. The model trained on NVIDIA Cosmos 3 snow slows too: it first drops below 0.5 m/s at 12.7 s and is still crawling when the run ends. The needless-stop score counts 0.1 s ([runs](results/closed_loop/results.csv)). The other two drive on. They pass 4 m only after their cars are beyond the end of the recorded path, where the distance is measured to a straight extension of it ([times](results/closed_loop/after_scored_route.txt)).
+[Download mp4](docs/media/closed_clip2_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. At this intersection the recorded driver also slows to a crawl and stops. The sim2real driver slows too: it first drops below 0.5 m/s at 12.7 s and is still crawling when the run ends. The needless-stop score counts 0.1 s ([runs](results/closed_loop/results.csv)). The other two drive on. 
 
 ![Closed loop with a stopped car in the lane: all three models hit it](docs/media/closed_clip1_stopped_car.gif)
 
-[Download mp4](docs/media/closed_clip1_stopped_car.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. A failure: all three models hit the stopped car. The simulator keeps running after contact. First contact comes 1.0 s after takeover on the first clip and 1.4 to 1.5 s on the second ([times](results/closed_loop/after_scored_route.txt)), so this scene may be too hard to separate the models.
+[Download mp4](docs/media/closed_clip1_stopped_car.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. A failure: all three models hit the stopped car. The simulator keeps running after contact. First contact comes 1.0 s after takeover on the first clip and 1.4 to 1.5 s on the second ([times](results/closed_loop/after_scored_route.txt)), so this scene may be too hard to separate the models. The reconstruction is also not high fidelity, as the car appears quite faint.
 
 ![Closed loop with a car ahead that brakes hard: all three models hit it, the clear-only model at the lowest speed](docs/media/closed_clip2_braking_car.gif)
 
