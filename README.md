@@ -159,14 +159,15 @@ AlpaSim replays the other cars but has no car detector: it needs their tracked b
 
 ### Normal snow drive
 
-Each model drives the same reconstructed snow road, and I compare it with what the human driver did there. I use two of AlpaSim's own scores:
+Each model drives the same reconstructed snow road, and I compare it with what the human driver did there. I use three scores. Two are AlpaSim's own. The third, marked †, is my own, because progress alone cannot tell a slow car from one that left the path.
 
-| Score | Plain meaning | Better |
-|---|---|---|
-| **Progress** (`progress`) | How much of the human's full route the car had covered when scoring ended | Higher, 100 % is the full route |
-| **Distance to path** (`dist_to_gt_trajectory`) | The furthest the car got from the human's path | Lower |
+| Score | Source | Plain meaning | Better |
+|---|---|---|---|
+| **Progress** (`progress`) | AlpaSim | How far did the car get before scoring stopped? Share of the human's full route covered when scoring ended | Higher, 100 % is the full route |
+| **Route completed †** (`route_completed`) | My own ([code](scripts/sim/closed_loop_metrics.py)) | Did the car get through the first part safely? Share of a shorter route covered before it left the path or had a front or side collision. The finish line is where the human was halfway through the time after the model takes over, so a car at half the human's pace can still reach it | Higher, 100 % is the finish line |
+| **Distance to path** (`dist_to_gt_trajectory`) | AlpaSim | The furthest the car got from the human's path | Lower |
 
-Scoring stops once the car is 4 m from the path or touches another car, even if it is hit from behind. A car that is slower than the human also gets less progress, because the run ends when the recording ends.
+AlpaSim's scoring stops once the car is 4 m from the path or touches another car, even if it is hit from behind. A car that is slower than the human also gets less progress, because the run ends when the recording ends. Route completed uses the same 4 m limit, but being hit from behind does not lower it, and neither does driving slower, down to half the human's average pace. It ignores everything after the finish line (66.2 m on clip 1, 47.4 m on clip 2).
 
 ![Closed loop first clip: three models on the same reconstructed road](docs/media/closed_clip1_normal.gif)
 
@@ -176,19 +177,21 @@ Scoring stops once the car is 4 m from the path or touches another car, even if 
 
 [Download mp4](docs/media/closed_clip2_normal.mp4?raw=true). **Clip 2.** Reconstructed scene, one of 10 runs, other cars replay and do not react. At this intersection the recorded driver also slows to a crawl and stops. In this run, the sim2real model slows too and stays closer to the path than in any of its other nine runs. The other two drive on.
 
-| Model | Progress, clip 1 | Progress, clip 2 | Distance to path, clip 1 | Distance to path, clip 2 |
-|---|---|---|---|---|
-| No-snow | 97 % ± 4 % | 100 % ± 0 % | 4.1 m ± 0.5 m | 4.2 m ± 0.1 m |
-| sim2real | 61 % ± 9 % | 100 % ± 1 % | 3.5 m ± 0.3 m | 3.1 m ± 1.1 m |
-| sim2real + real snow | 31 % ± 5 % | 100 % ± 0 % | 4.0 m ± <0.1 m | 4.1 m ± 0.1 m |
+| Model | Progress, clip 1 | Progress, clip 2 | Route completed †, clip 1 | Route completed †, clip 2 | Distance to path, clip 1 | Distance to path, clip 2 |
+|---|---|---|---|---|---|---|
+| No-snow | 97 % ± 4 % | 100 % ± 0 % | 100 % ± 0 % | 100 % ± 0 % | 4.1 m ± 0.5 m | 4.2 m ± 0.1 m |
+| sim2real | 61 % ± 9 % | 100 % ± 1 % | 96 % ± 9 % | 100 % ± 0 % | 3.5 m ± 0.3 m | 3.1 m ± 1.1 m |
+| sim2real + real snow | 31 % ± 5 % | 100 % ± 0 % | 74 % ± 13 % | 100 % ± 0 % | 4.0 m ± <0.1 m | 4.1 m ± 0.1 m |
+
+† My own score; the others are AlpaSim's. The margins of error are my calculation for all three.
 
 Mean ± 95 % margin of error over 10 runs per model and clip, which differ only in the random seed. The margin is t × SD / √n (Student's t, n = 10, t = 2.262). It covers seed-to-seed variation on these two clips only, not other roads, days or training seeds. All runs, medians and ranges: [closed-loop runs in detail](docs/CLOSED_LOOP_RUNS.md).
 
-- **No-snow** covered the full route in 7 of 10 runs on clip 1 and in all 10 on clip 2. The other three ended when the car touched another car: it hit a car in front once and was hit from behind twice. In the full-route runs it passed 4 m only after the end of the recorded path.
-- **sim2real** fell behind the human in 9 of 10 runs on clip 1, which is why its progress is low there. In the other run it left the path early. On clip 2 its largest distance to the path varied from 0.1 m to 4.2 m between runs.
-- **sim2real + real snow** left the path early in all 10 runs on clip 1. On clip 2 it covered the full route in all 10, and passed 4 m only after the end of the path.
+- **No-snow** covered the full route in 7 of 10 runs on clip 1 and in all 10 on clip 2. The other three ended when the car touched another car: it hit a car in front once and was hit from behind twice. In the full-route runs it passed 4 m only after the end of the recorded path. It reached the finish line in all 20 runs.
+- **sim2real** fell behind the human in 9 of 10 runs on clip 1, which is why its progress is low there. In the other run it left the path early. It still reached the finish line in 9 of 10 runs there, so its low progress mostly means slow driving. On clip 2 its largest distance to the path varied from 0.1 m to 4.2 m between runs.
+- **sim2real + real snow** left the path early in all 10 runs on clip 1, in 8 of them before the finish line. On clip 2 it covered the full route in all 10, and passed 4 m only after the end of the path.
 
-On clip 1, the no-snow model covered more of the route in every run than either snow model did in any run. On clip 2, progress does not separate the models. Two clips do not show which model is better in general ([runs](results/closed_loop/normal_drive_runs.csv)).
+On clip 1, the no-snow model had higher progress in every run than either snow model had in any run. On clip 2, neither progress nor route completed separates the models. Two clips do not show which model is better in general ([runs](results/closed_loop/normal_drive_runs.csv)).
 
 ### What if something goes wrong?
 
@@ -202,7 +205,7 @@ I then changed the same scenes to ask two questions. What if a car is stopped in
 
 [Download mp4](docs/media/closed_clip2_braking_car.mp4?raw=true). **The car ahead brakes hard.** All three models hit it, 5.6 to 7.0 s after they take over ([times](results/closed_loop/after_scored_route.txt)).
 
-The simulator keeps running after contact, so a model can drive on through the other car. Only the no-snow model stays behind the braking car. The table shows one run per model and clip.
+The simulator keeps running after contact, so a model can drive on through the other car. Only the no-snow model stays behind the braking car. The table shows one run per model and clip. The speed at impact is my own measure, computed from AlpaSim's output.
 
 | Speed at impact | Stopped car, clip 1 | Stopped car, clip 2 | Braking car, clip 1 | Braking car, clip 2 |
 |---|---|---|---|---|

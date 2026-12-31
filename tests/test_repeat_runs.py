@@ -47,15 +47,18 @@ def test_summary_of_a_hand_computed_cell(tmp_path):
     # r0 is above 4 m after the full route (not counted), r1 is above 4 m before it (counted), r9 fails
     progress = [1.0, 0.3] + [0.5] * 7
     distance_m = [4.3, 4.02] + [1.0] * 7
+    # route completed counts come from its own flags: r2 and r3 departed, r4 collided
     results = {job["run_id"]: {"run_id": job["run_id"], "status": "ok", "validity": "ACCEPTED", "reason": "",
-                               "progress": str(share), "dist_to_gt_trajectory": str(metres)}
-               for job, share, metres in zip(cell_jobs, progress, distance_m)}
+                               "progress": str(share), "dist_to_gt_trajectory": str(metres),
+                               "route_completed": str(share), "departed": str(run_index in (2, 3)),
+                               "collided": str(run_index == 4)}
+               for run_index, (job, share, metres) in enumerate(zip(cell_jobs, progress, distance_m))}
     # contacts: r0 finished the route and r1 reached 4 m first (neither counted); r2 was cut short by one (counted)
     for job, column in zip(cell_jobs, ("front_contact_cars", "side_contact_cars", "rear_contact_cars")):
         results[job["run_id"]][column] = "1"
     results[cell_jobs[-1]["run_id"]] = {"status": "failed", "reason": "simulation failed: boom", "validity": ""}
     seed_zero = cell_jobs[0]["run_id"]
-    campaign.published = {run_id: {"progress": "1.0", "dist_to_gt_trajectory": "4.3"}
+    campaign.published = {run_id: {"progress": "1.0", "route_completed": "1.0", "dist_to_gt_trajectory": "4.3"}
                           for run_id in campaign.published}
     campaign.results = results
 
@@ -64,10 +67,12 @@ def test_summary_of_a_hand_computed_cell(tmp_path):
                  if entry["clip"] == "1" and entry["run_key"] == model}
 
     progress_percent = [100 * share for share in progress]
-    for metric, values in (("progress", progress_percent), ("dist_to_gt_trajectory", distance_m)):
+    for metric, values, counts in (("progress", progress_percent, (1, 1)),
+                                   ("route_completed", progress_percent, (2, 1)),
+                                   ("dist_to_gt_trajectory", distance_m, (1, 1))):
         entry = by_metric[metric]
-        assert (entry["n_valid"], entry["n_expected"], entry["early_departure"]) == (9, 10, 1)
-        assert entry["ended_by_contact"] == 1
+        assert (entry["n_valid"], entry["n_expected"]) == (9, 10)
+        assert (entry["early_departure"], entry["ended_by_contact"]) == counts
         assert entry["mean"] == pytest.approx(sum(values) / 9)
         assert entry["sd"] == pytest.approx(statistics.stdev(values))
         assert (entry["median"], entry["min"], entry["max"]) == pytest.approx(
@@ -76,9 +81,9 @@ def test_summary_of_a_hand_computed_cell(tmp_path):
         assert entry["moe"] == pytest.approx(2.306004 * statistics.stdev(values) / math.sqrt(9), rel=1e-6)
     # progress 53.33 %, MOE 14.38; distance 1.702 m, MOE 1.072: README layout and rounding, n shown because 9 of 10
     first_row = next(line for line in markdown.splitlines() if line.startswith("| No-snow |"))
-    assert first_row == "| No-snow | 53 % ± 14 % (n=9) | - (n=0) | 1.7 m ± 1.1 m (n=9) | - (n=0) |"
-    assert "| Model | Progress, clip 1 | Progress, clip 2 | Distance to path, clip 1 | Distance to path, clip 2 |" in (
-        markdown)
+    assert first_row == ("| No-snow | 53 % ± 14 % (n=9) | - (n=0) | 53 % ± 14 % (n=9) | - (n=0) "
+                         "| 1.7 m ± 1.1 m (n=9) | - (n=0) |")
+    assert "| Progress, clip 2 | Route completed †, clip 1 | Route completed †, clip 2 | Distance to path" in markdown
     assert "a contact with another car ended the scoring in 1 of 9 valid runs." in markdown
     assert markdown.count("a contact with another car ended") == 1  # no clause for cells without one
     assert repeat_summary.readme_cell(60.0, 0.2, 10, 10, "progress") == "60 % ± <1 %"

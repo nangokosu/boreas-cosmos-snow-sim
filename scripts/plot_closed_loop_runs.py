@@ -24,18 +24,19 @@ RUNS_CSV = REPO_ROOT / "results" / "closed_loop" / "normal_drive_runs.csv"
 OUTPUT_PNG = REPO_ROOT / "docs" / "media" / "closed_loop_runs.png"
 CONFIG_DIR = REPO_ROOT / "configs"
 WORKED_CELL = (1, "snow/sim-adj/s1000", "progress")  # clip, model, score: the example calculation of the page
-RUN_DECIMALS = {"progress": 1, "dist_to_gt_trajectory": 2}  # one more than the README, so single runs can be told apart
+RUN_DECIMALS = {"progress": 1, "route_completed": 1, "dist_to_gt_trajectory": 2}  # one more than the README, so single runs can be told apart
 
 # the colours of the same models in the videos (scripts/make_readme_media.py), in MODEL_NAMES order
 MODEL_COLOURS = ("#338CED", "#E76624", "#00A888")
 TEXT_COLOUR, MUTED_COLOUR, GRID_COLOUR = "#0b0b0b", "#55544f", "#e4e3df"
-FIGURE_INCHES = (9.0, 7.2)  # 900 px wide on GitHub, saved at twice that
+FIGURE_INCHES = (9.0, 10.4)  # 900 px wide on GitHub, saved at twice that
 FIGURE_DPI = 200
 DOT_OFFSETS = (-0.27, 0.09)  # leftmost and rightmost dot around a model's position, in model spacings
 MEAN_OFFSET = 0.23  # the mean and its bar sit right of the dots
 X_LIMITS = (-0.45, 3.0)  # room on the right for the limit's label
 LIMIT_LABEL_X = 2.45
 HEADROOM = 1.12  # y range above the largest dot or bar
+PERCENT_TICK = 20  # y tick spacing of the % scores
 
 
 def settings() -> tuple:
@@ -95,7 +96,7 @@ def detail_lines(cells: dict) -> list:
 
 
 def run_text(row: dict) -> str:
-    """"progress, distance" of one run, marked when it left the path early or a contact ended it."""
+    """"progress, route completed, distance" of one run, marked as AlpaSim ended it: left early or contact."""
     ci_level, departure_m, _, _ = settings()
     spread = summary.cell_statistics([row], departure_m, ci_level)
     values = []
@@ -153,16 +154,18 @@ def draw(cells: dict, output_path: Path) -> None:
             axis.spines[["top", "right"]].set_visible(False)
             axis.spines[["left", "bottom"]].set_color(MUTED_COLOUR)
             axis.tick_params(colors=MUTED_COLOUR, labelcolor=TEXT_COLOUR, labelsize=10)
-            if column == "progress":
-                axis.set_yticks(range(0, 101, 20))
-                axis.axhline(factor * summary.FULL_ROUTE, color=MUTED_COLOUR, linewidth=0.9, linestyle=":", zorder=1)
-                limit, label = factor * summary.FULL_ROUTE, "full\nroute"
+            if unit == "%":
+                limit = factor * summary.FULL_ROUTE
+                label = "finish\nline" if column == "route_completed" else "full\nroute"
+                axis.set_yticks(range(0, round(limit) + 1, PERCENT_TICK))
+                axis.axhline(limit, color=MUTED_COLOUR, linewidth=0.9, linestyle=":", zorder=1)
             else:
                 axis.axhline(departure_m, color=TEXT_COLOUR, linewidth=1.1, linestyle=(0, (5, 3)), zorder=2)
                 limit, label = departure_m, f"{departure_m:g} m\nlimit"
             axis.text(LIMIT_LABEL_X, limit, label, va="center", ha="left", fontsize=9, color=TEXT_COLOUR,
                       bbox=dict(facecolor="white", edgecolor="none", pad=1.5), zorder=5)
-        axes[row_index, 0].set_ylabel(f"{name} ({unit})", fontsize=11, color=TEXT_COLOUR)
+        axes[row_index, 0].set_ylabel(f"{name} ({unit})\n{summary.SCORE_SOURCES[column]}", fontsize=11,
+                                      color=TEXT_COLOUR)
     for clip_index, axis in enumerate(axes[0]):
         axis.set_title(f"Clip {clip_index + 1}", fontsize=13, color=TEXT_COLOUR)
     for axis in axes[-1]:

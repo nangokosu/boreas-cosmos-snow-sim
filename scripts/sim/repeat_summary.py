@@ -33,7 +33,11 @@ FULL_ROUTE = 1.0  # AlpaSim's progress is a share of the recorded path
 MIN_RUNS_FOR_SPREAD = 2  # one run has no standard deviation and no margin of error
 CONTACT_COLUMNS = ("front_contact_cars", "side_contact_cars", "rear_contact_cars")
 # results column -> (name in the README, unit, factor from the stored value, decimals the README shows)
-METRICS = {"progress": ("Progress", "%", PERCENT, 0), "dist_to_gt_trajectory": ("Distance to path", "m", 1.0, 1)}
+METRICS = {"progress": ("Progress", "%", PERCENT, 0), "route_completed": ("Route completed †", "%", PERCENT, 0),
+           "dist_to_gt_trajectory": ("Distance to path", "m", 1.0, 1)}
+# whose score each column is; † in a name marks ours
+SCORE_SOURCES = {"progress": "AlpaSim's score", "route_completed": "my own score",
+                 "dist_to_gt_trajectory": "AlpaSim's score"}
 # the README's model names, in its row order
 MODEL_NAMES = {"shared/stage1/s1000": "No-snow", "snow/sim-adj/s1000": "sim2real",
                "snow/sim-adj-real10/s1000": "sim2real + real snow"}
@@ -80,7 +84,11 @@ def cell_statistics(rows: list, departure_m: float, ci_level: float) -> dict:
         if len(values) >= MIN_RUNS_FOR_SPREAD:
             deviation = statistics.stdev(values)  # exactly 0 for identical runs
             spread.update(sd=deviation, moe=t_value(len(values), ci_level) * deviation / math.sqrt(len(values)))
-        spreads[column] = {**spread, "early_departure": early, "ended_by_contact": by_contact,
+        ended_early, ended_by_hit = early, by_contact  # as AlpaSim's scores end a run
+        if column == "route_completed":  # our score ends a run by its own rules (closed_loop_metrics.route_metrics)
+            ended_early = sum(row["departed"] == "True" for row in rows)
+            ended_by_hit = sum(row["collided"] == "True" for row in rows)
+        spreads[column] = {**spread, "early_departure": ended_early, "ended_by_contact": ended_by_hit,
                            "n_valid": len(values)}
     return spreads
 
@@ -230,11 +238,15 @@ def summarise(campaign: repeat_runs.RepeatCampaign) -> tuple:
             "path; it is not an error on the route.",
             "4. Results can be two-peaked. The mean and its margin of error (a t interval, which assumes a roughly "
             "normal spread) then describe no real run, so read the median and the range too.",
-            "5. A mean plus its margin of error above 100 % progress comes from the symmetric notation only; no run "
-            "can pass 100 %.",
-            "6. Scoring also stops at the first contact with another car, being hit from behind included; the other "
+            "5. A mean plus its margin of error above 100 % progress or route completed comes from the symmetric "
+            "notation only; no run can pass 100 %.",
+            "6. AlpaSim's scoring also stops at the first contact with another car, being hit from behind included; the other "
             "cars replay their recorded paths and do not react. Such a run gets less than 100 % progress without having "
-            "been slow.", ""]
+            "been slow.",
+            "7. Route completed † is my own score (the other two are AlpaSim's): the share of a shorter route covered "
+            f"before the car got more than {departure_m} m from the path or had an at-fault (front or side) collision. "
+            "Being hit from behind does not count and nothing after the finish line counts; that line is where the "
+            "human was halfway through the time after the model takes over. In its rows, the early and contact counts are runs that left the path or caused a crash before the finish line.", ""]
     return table, "\n".join(text)
 
 
