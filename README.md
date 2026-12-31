@@ -124,7 +124,7 @@ NVIDIA Cosmos3-Nano, used as released, repaints a clear video as snow, guided by
 
 People drive slower in snow. So the trajectories of Cosmos snow clips are slowed by a factor drawn from published ranges ([trajectory.yaml](configs/trajectory.yaml)).
 
-In total, 269 clips were rendered.
+In total, 269 snow driving clips of Boreas were rendered and used as synthetic training data.
 
 ## Open-loop results
 
