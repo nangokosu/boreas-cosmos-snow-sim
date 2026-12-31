@@ -104,7 +104,7 @@ The base model is NVIDIA's Alpamayo 2 Edge, a driving vision-language-action mod
 | Steps | 64980 | 17496 |
 | Checkpoint chosen on | Clear validation drive | sim2real model: Cosmos snow version of the clear validation drive. sim2real + real snow model: real-snow validation drive |
 
-Stage 2 starts from a merged and frozen stage-1 adapter with a new adapter on top. So every snow model starts from the same clear driver.
+Stage 2 starts from a merged and frozen stage-1 adapter with a new adapter on top. So every snow model starts from the same clear.no-snow driver.
 
 ## Synthetic snow with NVIDIA Cosmos 3
 
