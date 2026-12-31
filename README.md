@@ -15,8 +15,8 @@ Footage from the [Boreas dataset](https://www.boreas.utias.utoronto.ca/#/boreas)
 
 ## TL;DR
 
-- After adapting the Alpamayo driving model to the Boreas dataset's camera configuration, I rendered 269 snow clips from clear drives of the Boreas dataset with NVIDIA Cosmos 3 (Cosmos3-Nano) and used them to post-train the model for driving on the same route in snowy conditions. 
-- Our results compare three models: (1) Alpamayo adapted purely to camera configuration (no-snow); (2) Alpamayo adaptation + synthetic snow driving post-train  (sim2real) and (3) Alpamayo + synthetic snow driving post-train + limited real snow post-train (sim2real + real snow). 
+- After adapting the Alpamayo driving model to the Boreas dataset's camera configuration, I rendered 269 snow clips from clear drives of the Boreas dataset with NVIDIA Cosmos 3 (Cosmos3-Nano) and used 142 of them to post-train the model for driving on the same route in snowy conditions. 
+- My results compare three models: (1) Alpamayo adapted purely to camera configuration (no-snow); (2) Alpamayo adaptation + synthetic snow driving post-train  (sim2real) and (3) Alpamayo + synthetic snow driving post-train + limited real snow post-train (sim2real + real snow). 
 - In open-loop evaluation on the snow test drive, neither snow model showed a statistically significant gain over the no-snow model. sim2real's path error was 0.004 m lower (95 % CI of the gain [-0.001, 0.013]); sim2real + real snow's was 0.003 m higher ([-0.006, 0.002]) ([results](results/open_loop/results.md)).
 - In closed loop evaluation, all three models hit a car planted in their lane, in every planted-car scenario on both clips ([results](results/closed_loop/table.csv)).
 - The evidence is small: one training seed, 3 road pieces in open loop, 2 adjoining clips with one run each in closed loop. The main follow-up is a more thorough training method that keeps the original model's ability to avoid cars, then a larger test.
@@ -61,7 +61,7 @@ The two directions are drawn apart for visibility ([script](scripts/make_segment
 
 A fixed stretch of the route is **held out**: no model trains on it, and a buffer separates it from the **train segment** ([segments](configs/segments.yaml), [code](src/boreas_cosmos_diffusion/segments.py)). 
 
-**Synthetic data.** Cosmos3-Nano turns clips from the 3 source drives into snow, guided by their depth, with one of three pooled prompts per clip ([config](configs/synthetic.yaml)). Clips of the clear validation drive are turned into snow too; those are used only to choose a checkpoint. Each snow clip reuses the trajectory of its clear source, slowed by a factor from published ranges, which reflects more cautious driving behaviors expected in hazardous conditions ([trajectory.yaml](configs/trajectory.yaml)). NOTE: the sim2real model deliberately uses no driving trajectory from real snow; we wanted to reflect true simulation, where all elements of training data are conjectured based on existing research. Only the sim2real + real snow model trains on some real snow driving.
+**Synthetic data.** Cosmos3-Nano turns clips from the 3 source drives into snow, guided by their depth, with one of three pooled prompts per clip ([config](configs/synthetic.yaml)). Clips of the clear validation drive are turned into snow too; those are used only to choose a checkpoint. Each snow clip reuses the trajectory of its clear source, slowed by a factor from published ranges, which reflects more cautious driving behaviors expected in hazardous conditions ([trajectory.yaml](configs/trajectory.yaml)). NOTE: the sim2real model deliberately uses no driving trajectory from real snow; I wanted to reflect true simulation, where all elements of training data are conjectured based on existing research. Only the sim2real + real snow model trains on some real snow driving.
 
 ```mermaid
 flowchart LR
@@ -87,10 +87,10 @@ Design safeguards:
 
 - Validation and test use whole held-out drives ([splits](src/boreas_cosmos_diffusion/splits.py)). The exception: the sim2real + real snow model trained on the train segment of the snow test drive and is tested on its held-out segment.
 - Test data stays locked until every checkpoint is chosen ([eval](src/boreas_cosmos_diffusion/eval.py)).
-- We changed the snow test drive once, after seeing the open-loop scores of the first one, because its road turned out to be bare. [Both results are published](results/open_loop/bare_road_test/results.md).
-- For open loop evaluation, we used paired statistics (over pieces of drive) ([derived metrics](src/boreas_cosmos_diffusion/derived_metrics.py)).
+- I changed the snow test drive once, after seeing the open-loop scores of the first one, because its road turned out to be bare. [Both results are published](results/open_loop/bare_road_test/results.md).
+- For open loop evaluation, I used paired statistics (over pieces of drive) ([derived metrics](src/boreas_cosmos_diffusion/derived_metrics.py)).
 
-Due to limited compute, we could only execute one training seed, one run per closed-loop clip, two clips, and snow doses of 5 % and 10 % in training.
+Due to limited compute, I could only execute one training seed, one run per closed-loop clip, two clips, and snow doses of 5 % and 10 % in training.
 
 
 ## Models and training
@@ -104,7 +104,7 @@ The base model is NVIDIA's Alpamayo 2 Edge, a driving vision-language-action mod
 | Steps | 64980 | 17496 |
 | Checkpoint chosen on | Clear validation drive | sim2real model: Cosmos snow version of the clear validation drive. sim2real + real snow model: real-snow validation drive |
 
-Stage 2 starts from a merged and frozen stage-1 adapter with a new adapter on top. So every snow model starts from the same clear.no-snow driver.
+Stage 2 starts from a merged and frozen stage-1 adapter with a new adapter on top. So every snow model starts from the same no-snow driver.
 
 ## Synthetic snow with NVIDIA Cosmos 3
 
@@ -122,15 +122,19 @@ NVIDIA Cosmos3-Nano, used as released, repaints a clear video as snow, guided by
 
 [Download mp4](docs/media/synthetic_snow_straight.mp4?raw=true). Prompt-trial clips again. Visible artefacts across these trials include lost lane markings, near-black trees and invented objects.
 
-People drive slower in snow. So the trajectories of Cosmos snow clips are slowed by a factor drawn from published ranges ([trajectory.yaml](configs/trajectory.yaml)).
+People drive slower in snow. So the trajectories of Cosmos snow clips are slowed by a factor drawn from published ranges ([trajectory.yaml](configs/trajectory.yaml)): 7 to 15 % slower for prompt 1 (light snow), and 25 to 40 % slower for prompts 2 and 3 (heavier snow). The ranges come from three traffic reports:
 
-In total, 269 snow driving clips of Boreas were rendered and used as synthetic training data.
+- **Light snow, 7 to 15 %:** [Agarwal, Maze and Souleyrette (2005)](https://cwims.intrans.iastate.edu/wp-content/uploads/2018/03/weather_impacts.pdf) measured that freeway traffic around Minneapolis-St. Paul slowed by 7 to 9 % in light snow and 11 to 15 % in heavy snow.
+- **Heavier snow, from 25 %:** [Martin, Perrin, Hansen and Quintana (2000)](https://rosap.ntl.bts.gov/view/dot/64662/dot_64662_DS1.pdf) measured a 25 % slowdown on wet, slushy streets in Salt Lake City, and recommend planning traffic signals for speeds 30 % below dry conditions.
+- **Heavier snow, up to 40 %:** [Goodwin (2002)](https://web.archive.org/web/2020/https://ops.fhwa.dot.gov/weather/best_practices/ArterialImpactPaper.pdf), a literature review, reports a Minnesota study by Maki (1999) in which average speed on a road with traffic signals fell by 40 % in snowstorms with three or more inches of snow.
+
+In total, 269 snow clips of Boreas were rendered: 142 were used for training, 54 for choosing checkpoints, and 73 were rejected for visual artifacts.
 
 ## Open-loop results
 
 ![Planned paths of the three models drawn on recorded snow video](docs/media/open_loop_snow.gif)
 
-[Download mp4](docs/media/open_loop_snow.mp4?raw=true). Plans are drawn on recorded video and never move the car. Dots are 0.5 s apart; the ringed dot is at 2 s. The test clip was fixed before scoring, and never used for any training or validation/checkpoint selection. Our metrics are as follows:
+[Download mp4](docs/media/open_loop_snow.mp4?raw=true). Plans are drawn on recorded video and never move the car. Dots are 0.5 s apart; the ringed dot is at 2 s. The test clip was fixed before scoring, and never used for any training or validation/checkpoint selection. My metrics are as follows:
 
 - **Path error (primary):** mean distance from the planned points to the path the human drove. Driving slower on the same path costs nothing. Lower is better.
 - **Pace ratio:** distance planned along that path divided by the human's. 1.0 is human pace.
@@ -155,7 +159,7 @@ AlpaSim replays the other cars but has no car detector: it needs their tracked b
 
 ### Normal snow drive
 
-Each model drives the same reconstructed snow road, and we compare it with what the human driver did there. We use two of AlpaSim's own scores:
+Each model drives the same reconstructed snow road, and I compare it with what the human driver did there. I use two of AlpaSim's own scores:
 
 | Score | Plain meaning | Better |
 |---|---|---|
@@ -186,11 +190,11 @@ With two clips and one run each, this does not show which model is better ([runs
 
 ### What if something goes wrong?
 
-We then changed the same scenes to ask two questions. What if a car is stopped in our lane? What if the car ahead brakes hard? The human driver never faced these situations, so there is no human drive to compare with. We only ask whether the model avoids the car.
+I then changed the same scenes to ask two questions. What if a car is stopped in the model's lane? What if the car ahead brakes hard? The human driver never faced these situations, so there is no human drive to compare with. I only ask whether the model avoids the car.
 
 ![Closed loop with a stopped car in the lane: all three models hit it](docs/media/closed_clip1_stopped_car.gif)
 
-[Download mp4](docs/media/closed_clip1_stopped_car.mp4?raw=true). **A car is stopped in our lane.** All three models hit it, 1.0 s after they take over ([times](results/closed_loop/after_scored_route.txt)).
+[Download mp4](docs/media/closed_clip1_stopped_car.mp4?raw=true). **A car is stopped in the model's lane.** All three models hit it, 1.0 s after they take over ([times](results/closed_loop/after_scored_route.txt)).
 
 ![Closed loop with a car ahead that brakes hard: all three models hit it, the no-snow model at the lowest speed](docs/media/closed_clip2_braking_car.gif)
 
@@ -206,12 +210,12 @@ The simulator keeps running after contact, so a model can drive on through the o
 
 Unfortunately, this way of training did not help in hazardous scenes like these two: every model hit the car, on both clips ([runs](results/closed_loop/results.csv)).
 
-**Possible causes.** We have not tested these.
+**Possible causes.** I have not tested these.
 
-- **Too much route memorization.** All our training data comes from one route. The models may have learned to follow that route so strongly that it overwrote an ability to avoid cars that Alpamayo may have had before. This would mean we overtrained. The no-snow model hits the cars too, so it would have started in stage 1, before any snow. We did not run the original Alpamayo in these scenes, so we cannot confirm that it would have avoided the car.
+- **Too much route memorization.** All my training data comes from one route. The models may have learned to follow that route so strongly that it overwrote an ability to avoid cars that Alpamayo may have had before. This would mean I overtrained. The no-snow model hits the cars too, so it would have started in stage 1, before any snow. I did not run the original Alpamayo in these scenes, so I cannot confirm that it would have avoided the car.
 - **Hard scenes.** On clip 1 the stopped car is hit after only 1.0 s, and it looks blurry in the reconstruction.
 
-In total, we tested 6 scenarios, and all associated videos are in the [gallery](docs/VIDEOS.md).
+In total, I tested 6 scenarios, and all associated videos are in the [gallery](docs/VIDEOS.md).
 
 | Scenario | Clip 1 | Clip 2 |
 |---|---|---|
@@ -241,7 +245,7 @@ The pipeline and the design are in place. The hazard results suggest that the tr
 
 **Better training, to prevent route memorization:**
 
-1. Run the original Alpamayo in the same hazard scenes, to see whether our training removed an ability it had.
+1. Run the original Alpamayo in the same hazard scenes, to see whether my training removed an ability it had.
 2. Train for fewer steps, and choose checkpoints on hazard scenes from validation drives as well as on path error.
 3. Mix in drives from other routes, and examples of braking and avoiding cars.
 
