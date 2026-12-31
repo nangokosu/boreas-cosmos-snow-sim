@@ -17,9 +17,9 @@ Footage from the [Boreas dataset](https://www.boreas.utias.utoronto.ca/#/boreas)
 
 - After adapting the Alpamayo driving model to the Boreas dataset's camera configuration, I rendered 269 snow clips from clear drives of the Boreas dataset with NVIDIA Cosmos 3 (Cosmos3-Nano) and used them to post-train the model for driving on the same route in snowy conditions. 
 - Our results compare three models: (1) Alpamayo adapted purely to camera configuration (no-snow); (2) Alpamayo adaptation + synthetic snow driving post-train  (sim2real) and (3) Alpamayo + synthetic snow driving post-train + limited real snow post-train (sim2real + real snow). 
-- The sim2real and sim2real + real snow models showed minimal gain over the no-snow model on the test snow drive in open-loop evaluation: its path error was 0.004 m lower than the no-snow model's, 95 % CI of the gain [-0.001, 0.013] ([results](results/open_loop/results.md)).
+- In open-loop evaluation on the snow test drive, neither snow model showed a statistically significant gain over the no-snow model. sim2real's path error was 0.004 m lower (95 % CI of the gain [-0.001, 0.013]); sim2real + real snow's was 0.003 m higher ([-0.006, 0.002]) ([results](results/open_loop/results.md)).
 - In closed loop evaluation, all three models hit a car planted in their lane, in every planted-car scenario on both clips ([results](results/closed_loop/table.csv)).
-- The evidence is small: one training seed, 3 road pieces in open loop, 2 adjoining clips with one run each in closed loop. Further follow ups include larger scale execution for higher statistical validity.
+- The evidence is small: one training seed, 3 road pieces in open loop, 2 adjoining clips with one run each in closed loop. The main follow-up is a more thorough training method that keeps the original model's ability to avoid cars, then a larger test.
 
 ## What I built
 
@@ -61,7 +61,7 @@ The two directions are drawn apart for visibility ([script](scripts/make_segment
 
 A fixed stretch of the route is **held out**: no model trains on it, and a buffer separates it from the **train segment** ([segments](configs/segments.yaml), [code](src/boreas_cosmos_diffusion/segments.py)). 
 
-**Synthetic data.** Cosmos3-Nano turns clips from the 3 source drives into snow, guided by their depth, with one of three pooled prompts per clip ([config](configs/synthetic.yaml)). Clips of the clear validation drive are turned into snow too; those are used only to choose a checkpoint. Each snow clip reuses the trajectory of its clear source, slowed by a factor from published ranges, which reflects more cautious driving behaviors expected in hazardous conditions ([trajectory.yaml](configs/trajectory.yaml)). NOTE: we deliberately did not use the driving trajectory seen in real snow for training; we wanted to reflect true simulation, where all elements of training data are conjectured based on existing research.
+**Synthetic data.** Cosmos3-Nano turns clips from the 3 source drives into snow, guided by their depth, with one of three pooled prompts per clip ([config](configs/synthetic.yaml)). Clips of the clear validation drive are turned into snow too; those are used only to choose a checkpoint. Each snow clip reuses the trajectory of its clear source, slowed by a factor from published ranges, which reflects more cautious driving behaviors expected in hazardous conditions ([trajectory.yaml](configs/trajectory.yaml)). NOTE: the sim2real model deliberately uses no driving trajectory from real snow; we wanted to reflect true simulation, where all elements of training data are conjectured based on existing research. Only the sim2real + real snow model trains on some real snow driving.
 
 ```mermaid
 flowchart LR
@@ -81,12 +81,13 @@ Three models are tested ([config](configs/eval.yaml)):
 
 - **No-snow** stage 1, adapting Alpamayo to Boreas camera configuration
 - **sim2real**: stage 1 checkpoint, post-trained with synthetic snow drives generated via Nvidia Cosmos 3.
-- **sim2real + real snow:** stage 2 + adds 10 % of the real-snow driving data for post-training.
+- **sim2real + real snow:** stage 1 checkpoint, post-trained with the same synthetic snow drives plus 10 % of the real-snow driving data.
 
 Design safeguards:
 
 - Validation and test use whole held-out drives ([splits](src/boreas_cosmos_diffusion/splits.py)). The exception: the sim2real + real snow model trained on the train segment of the snow test drive and is tested on its held-out segment.
 - Test data stays locked until every checkpoint is chosen ([eval](src/boreas_cosmos_diffusion/eval.py)).
+- We changed the snow test drive once, after seeing the open-loop scores of the first one, because its road turned out to be bare. [Both results are published](results/open_loop/bare_road_test/results.md).
 - For open loop evaluation, we used paired statistics (over pieces of drive) ([derived metrics](src/boreas_cosmos_diffusion/derived_metrics.py)).
 
 Due to limited compute, we could only execute one training seed, one run per closed-loop clip, two clips, and snow doses of 5 % and 10 % in training.
@@ -144,27 +145,67 @@ Snow test, held-out segment, first 2 s, 305 frames in 3 pieces ([metrics](result
 | sim2real| 0.040 | 0.004 [-0.001, 0.013] | 0.982 | 0.218 |
 | sim2real + real snow | 0.047 | -0.003 [-0.006, 0.002] | 0.982 | 0.216 |
 
-We observe that neither of simulation variants gave any statistically significant gain on the real-snow test, so that model did not beat the no-snow model.
+Neither snow model gave a statistically significant gain on the real-snow test.
+
 ## Closed-loop results in AlpaSim
 
 A recorded drive becomes a scene in four steps: convert camera, lidar and poses to NVIDIA's NCore format, detect cars in the lidar, reconstruct with NuRec, and run it in AlpaSim with my driver ([guide](docs/CLOSED_LOOP.md)). The car then moves where the model's plan takes it, and the camera image follows.
 
 AlpaSim replays the other cars but has no car detector: it needs their tracked boxes as input, and the hand-labelled Boreas boxes I found cover a different drive. So I adapted CenterPoint, a pretrained lidar detector, to Boreas without retraining and wrote a tracker that turns its boxes into car paths ([detector](scripts/sim/detect_vehicles.py), [tracker](scripts/sim/vehicle_tracks.py)). These boxes from CenterPoint's predictions helped with AlpaSim's scene reconstruction of moving objects.
 
-We report three scenarios out of the six we tested:
+### Normal snow drive
+
+Each model drives the same reconstructed snow road, and we compare it with what the human driver did there. We use two of AlpaSim's own scores:
+
+| Score | Plain meaning | Better |
+|---|---|---|
+| **Progress** (`progress`) | How much of the human's full route the car had covered when scoring ended | Higher, 100 % is the full route |
+| **Distance to path** (`dist_to_gt_trajectory`) | The furthest the car got from the human's path | Lower |
+
+Scoring stops once the car is 4 m from the path. A car that is slower than the human also gets less progress, because the run ends when the recording ends.
 
 ![Closed loop second clip: three models on the same reconstructed road](docs/media/closed_clip2_normal.gif)
 
-[Download mp4](docs/media/closed_clip2_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. At this intersection the recorded driver also slows to a crawl and stops. The sim2real driver slows too: it first drops below 0.5 m/s at 12.7 s and is still crawling when the run ends. The needless-stop score counts 0.1 s ([runs](results/closed_loop/results.csv)). The other two drive on. 
+[Download mp4](docs/media/closed_clip2_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. At this intersection the recorded driver also slows to a crawl and stops. The sim2real model slows too. The other two drive on.
+
+| Model | Progress, clip 1 | Progress, clip 2 | Distance to path, clip 1 | Distance to path, clip 2 |
+|---|---|---|---|---|
+| No-snow | 100 % | 100 % | 4.3 m | 4.2 m |
+| sim2real | 60 % | 98 % | 3.3 m | 0.1 m |
+| sim2real + real snow | 30 % | 100 % | 4.0 m | 4.0 m |
+
+- **No-snow** covered the full route on both clips. It passed 4 m only after the end of the recorded path.
+- **sim2real** never got 4 m from the path. On clip 1 it fell behind the human, which is why its progress is low.
+- **sim2real + real snow** left the path early on clip 1. On clip 2 it covered the full route and passed 4 m only after the end of the path.
+
+With two clips and one run each, this does not show which model is better ([runs](results/closed_loop/results.csv)).
+
+### What if something goes wrong?
+
+We then changed the same scenes to ask two questions. What if a car is stopped in our lane? What if the car ahead brakes hard? The human driver never faced these situations, so there is no human drive to compare with. We only ask whether the model avoids the car.
 
 ![Closed loop with a stopped car in the lane: all three models hit it](docs/media/closed_clip1_stopped_car.gif)
 
-[Download mp4](docs/media/closed_clip1_stopped_car.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. A failure: all three models hit the stopped car. The simulator keeps running after contact. First contact comes 1.0 s after takeover on the first clip and 1.4 to 1.5 s on the second ([times](results/closed_loop/after_scored_route.txt)), so this scene may be too hard to separate the models. The reconstruction is also not high fidelity, as the car appears quite faint.
+[Download mp4](docs/media/closed_clip1_stopped_car.mp4?raw=true). **A car is stopped in our lane.** All three models hit it, 1.0 s after they take over ([times](results/closed_loop/after_scored_route.txt)).
 
 ![Closed loop with a car ahead that brakes hard: all three models hit it, the no-snow model at the lowest speed](docs/media/closed_clip2_braking_car.gif)
 
-[Download mp4](docs/media/closed_clip2_braking_car.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. The car ahead brakes hard, and all three models hit it: the no-snow model 7.0 s after takeover at 1.73 m/s, the sim2real at 5.6 s and 4.17 m/s, and sim2real + real snow at 5.9 s and 3.82 m/s ([runs](results/closed_loop/results.csv), [times](results/closed_loop/after_scored_route.txt)). The no-snow model then stays behind the car. The other two drive on through it, because the simulator keeps running after contact.
+[Download mp4](docs/media/closed_clip2_braking_car.mp4?raw=true). **The car ahead brakes hard.** All three models hit it, 5.6 to 7.0 s after they take over ([times](results/closed_loop/after_scored_route.txt)).
 
+The simulator keeps running after contact, so a model can drive on through the other car. Only the no-snow model stays behind the braking car.
+
+| Speed at impact | Stopped car, clip 1 | Stopped car, clip 2 | Braking car, clip 1 | Braking car, clip 2 |
+|---|---|---|---|---|
+| No-snow | 4.8 m/s | 7.1 m/s | 6.6 m/s | 1.7 m/s |
+| sim2real | 4.8 m/s | 7.6 m/s | 6.7 m/s | 4.2 m/s |
+| sim2real + real snow | 4.9 m/s | 7.5 m/s | 7.0 m/s | 3.8 m/s |
+
+Unfortunately, this way of training did not help in hazardous scenes like these two: every model hit the car, on both clips ([runs](results/closed_loop/results.csv)).
+
+**Possible causes.** We have not tested these.
+
+- **Too much route memorization.** All our training data comes from one route. The models may have learned to follow that route so strongly that it overwrote an ability to avoid cars that Alpamayo may have had before. This would mean we overtrained. The no-snow model hits the cars too, so it would have started in stage 1, before any snow. We did not run the original Alpamayo in these scenes, so we cannot confirm that it would have avoided the car.
+- **Hard scenes.** On clip 1 the stopped car is hit after only 1.0 s, and it looks blurry in the reconstruction.
 
 In total, we tested 6 scenarios, and all associated videos are in the [gallery](docs/VIDEOS.md).
 
@@ -192,7 +233,13 @@ Most limitations to this mini project were due to a lack of compute resources. W
 
 ## Next steps
 
-The pipeline and the design are in place; the main thing missing is compute. In each list, the step that would remove the most uncertainty comes first.
+The pipeline and the design are in place. The hazard results suggest that the training method should change first, then the scale. In each list, the step that would remove the most uncertainty comes first.
+
+**Better training, to prevent route memorization:**
+
+1. Run the original Alpamayo in the same hazard scenes, to see whether our training removed an ability it had.
+2. Train for fewer steps, and choose checkpoints on hazard scenes from validation drives as well as on path error.
+3. Mix in drives from other routes, and examples of braking and avoiding cars.
 
 **With more compute, using the existing code:**
 
@@ -203,7 +250,6 @@ The pipeline and the design are in place; the main thing missing is compute. In 
 
 1. Collect more snow-covered drives, with more curves.
 2. Check that each planted-car scene can be solved at all.
-3. Add recovery and braking data.
 
 ## Reproduce
 

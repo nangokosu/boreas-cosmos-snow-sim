@@ -6,6 +6,8 @@ Back to the [README](../README.md).
 
 Closed-loop videos show three models in columns (no-snow, sim2real, sim2real + real snow), camera above a top view. Green is the recorded drive, orange the model's plan in the top view, the green box its car, grey boxes other cars, and the faint outline the recorded car. Time 0 is when the model takes over. Times and contacts are from [after_scored_route.txt](../results/closed_loop/after_scored_route.txt), stop durations from [results.csv](../results/closed_loop/results.csv). Far from the recorded path the rendering breaks up (garbled or pink).
 
+Videos with a stopped or braking car use other colours and show no recorded drive, because the human driver never faced that car. There, blue is the model's car and its path, orange its plan, pink the planted car, and light grey the other cars. The collision banner stays on after first contact.
+
 Clip 2 is the earlier one: it ends where clip 1 begins, so the two are one continuous stretch.
 
 ## Normal drive
@@ -20,7 +22,7 @@ Clip 2 is the earlier one: it ends where clip 1 begins, so the two are one conti
 
 ![Normal drive, clip 2: three models in closed loop](media/closed_clip2_normal.gif)
 
-[Download mp4](media/closed_clip2_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay their recorded paths and do not react. The recorded driver also slows to a crawl and stops at this intersection. The sim2real model first drops below 0.5 m/s at 12.7 s and is still crawling when the run ends; the needless-stop score counts 0.1 s. The no-snow model (15.5 s) and the sim2real + real snow model (14.2 s) pass 4 m only after their cars are beyond the end of the recorded path, where the distance is measured to a straight extension of it.
+[Download mp4](media/closed_clip2_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay their recorded paths and do not react. The recorded driver also slows to a crawl and stops at this intersection. The sim2real model first drops below 0.5 m/s at 12.7 s and is still crawling when the run ends. The no-snow model (15.5 s) and the sim2real + real snow model (14.2 s) pass 4 m only after their cars are beyond the end of the recorded path, where the distance is measured to a straight extension of it.
 
 ## Stopped car
 
