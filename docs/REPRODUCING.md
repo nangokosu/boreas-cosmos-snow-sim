@@ -9,8 +9,8 @@ Back to the [README](../README.md). Closed loop has its own [guide](CLOSED_LOOP.
 - Disk: camera images are streamed in batches, resized and deleted. Estimated raw camera size per recording is in [sequence_weather.csv](../data/sequence_weather.csv). The total disk need of the whole chain was not measured.
 
 ```bash
-git clone https://github.com/nangokosu/boreas-comsos-snow-sim.git
-cd boreas-comsos-snow-sim
+git clone https://github.com/nangokosu/boreas-cosmos-snow-sim.git
+cd boreas-cosmos-snow-sim
 uv venv -p python3.11 && uv sync --extra dev
 source .venv/bin/activate
 export PYTHONPATH=src

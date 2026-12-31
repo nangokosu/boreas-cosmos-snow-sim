@@ -260,8 +260,8 @@ The pipeline and the design are in place. The hazard results suggest that the tr
 ## Reproduce
 
 ```bash
-git clone https://github.com/nangokosu/boreas-comsos-snow-sim.git
-cd boreas-comsos-snow-sim
+git clone https://github.com/nangokosu/boreas-cosmos-snow-sim.git
+cd boreas-cosmos-snow-sim
 uv venv -p python3.11 && uv sync --extra dev
 ```
 
