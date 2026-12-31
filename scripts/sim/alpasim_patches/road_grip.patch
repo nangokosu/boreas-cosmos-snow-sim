@@ -1,0 +1,216 @@
+--- a/src/controller/alpasim_controller/vehicle_model.py
++++ b/src/controller/alpasim_controller/vehicle_model.py
+@@ -8,6 +8,7 @@
+ over an advance call. Used by the System class for vehicle simulation.
+ """
+ 
++import itertools
+ import logging
+ import math
+ 
+@@ -16,6 +17,12 @@
+ from alpasim_utils.geometry import Pose
+ from alpasim_utils.vehicle_parameters import SingleTrackBicycleModelParameters
+ 
++GRAVITY_MPS2 = 9.80665  # standard gravity
++# relative slack when testing an axle force against its friction limit (rounding only)
++GRIP_RELATIVE_TOLERANCE = 1e-9
++# below this speed rounding leaves no consistent tyre force solution; the car is at rest
++GRIP_MINIMUM_SPEED_MPS = 1e-6
++
+ 
+ class VehicleModel:
+     """Planar dynamic bicycle model for vehicle simulation.
+@@ -41,6 +48,7 @@
+         initial_velocity: np.ndarray,
+         initial_yaw_rate: float,
+         parameters: SingleTrackBicycleModelParameters | None = None,
++        road_grip: float | None = None,
+     ):
+         """Initialize the vehicle model.
+ 
+@@ -48,7 +56,10 @@
+             initial_velocity: Initial velocity in the rig frame [vx, vy] [m/s]
+             initial_yaw_rate: Initial yaw rate in the rig frame [rad/s]
+             parameters: Vehicle coefficients and actuator response time constants.
++            road_grip: Tyre-road friction coefficient of the simulated car, or None
++                for unlimited grip.
+         """
++        self.road_grip = road_grip
+         self._parameters = (
+             parameters
+             if parameters is not None
+@@ -151,7 +162,7 @@
+             prior, otherwise absolute pose in inertial frame.
+         """
+         self._state, self._accelerations = integrate_vehicle_state(
+-            self._state, u, dt, self._parameters
++            self._state, u, dt, self._parameters, self.road_grip
+         )
+ 
+         logging.debug("state (after prop): %s", self._state)
+@@ -189,6 +200,7 @@
+     control: np.ndarray | casadi.SX,
+     dt: float,
+     params: SingleTrackBicycleModelParameters,
++    road_grip: float | None = None,
+ ) -> tuple[np.ndarray | casadi.SX, np.ndarray | casadi.SX]:
+     """Propagate the forward-only bicycle model, numerically or symbolically.
+ 
+@@ -203,6 +215,11 @@
+     velocity conversion at every speed. Linear tires and small steering/slip
+     angles are assumed; this is not a standstill friction or tire saturation model.
+ 
++    road_grip (numeric states only; the MPC prediction never passes it) limits
++    acceleration to +-road_grip * g and each axle's side force to its friction
++    circle. Below GRIP_MINIMUM_SPEED_MPS there is no side-force limit, and at vx = 0
++    lateral motion is zeroed.
++
+     Returns:
+         State after dt and body-velocity derivatives over the final substep.
+         The discrete update serves the simulator, linear MPC, and SQP MPC.
+@@ -214,6 +231,14 @@
+     if dt == 0:
+         return state, casadi.SX.zeros(3) if symbolic else np.zeros(3)
+ 
++    if road_grip is not None:
++        # cap command and actuator state; the first-order lag then stays inside the cap
++        accel_limit = road_grip * GRAVITY_MPS2
++        control = np.array(control, dtype=np.float64)
++        state = np.array(state, dtype=np.float64)
++        control[1] = np.clip(control[1], -accel_limit, accel_limit)
++        state[7] = np.clip(state[7], -accel_limit, accel_limit)
++
+     num_steps = max(1, math.ceil(dt / 0.01))
+     h = dt / num_steps
+     lr = params.l_rig_to_cg
+@@ -251,6 +276,11 @@
+         determinant = m00 * m11 - m01 * m10
+         vy = (m11 * rhs0 - m01 * rhs1) / determinant
+         yaw_rate = (m00 * rhs1 - m10 * rhs0) / determinant
++        if road_grip is not None and vx >= GRIP_MINIMUM_SPEED_MPS:
++            vy, yaw_rate = _grip_limited_lateral(
++                params, road_grip, (vx_unclamped - state[3]) / h, h,
++                vx, state[4], state[5], steering, vy, yaw_rate,
++            )
+ 
+         yaw = state[2] + h * (state[5] + yaw_rate) / 2
+         yaw_mid = (state[2] + yaw) / 2
+@@ -271,3 +301,68 @@
+         state = next_state
+ 
+     return state, accelerations
++
++
++def _grip_limited_lateral(
++    params: SingleTrackBicycleModelParameters,
++    road_grip: float,
++    longitudinal_accel: float,
++    h: float,
++    vx: float,
++    previous_vy: float,
++    previous_yaw_rate: float,
++    steering: float,
++    linear_vy: float,
++    linear_yaw_rate: float,
++) -> tuple[float, float]:
++    """Backward Euler [vy, yaw_rate] with each axle's side force inside its friction circle.
++
++    Each axle either keeps its linear tyre or pushes with exactly its limit; the latter
++    equals the converged secant stiffness, solved directly. The solution is the
++    combination whose end-of-step linear forces agree with that choice.
++    """
++    rear_arm = params.l_rig_to_cg
++    front_arm = params.wheelbase - rear_arm
++    arms = np.array([front_arm, -rear_arm])  # front, rear: CG to axle
++    stiffness = 2 * np.array(
++        [params.front_cornering_stiffness, params.rear_cornering_stiffness]
++    )
++    steer_angles = np.array([steering, 0.0])
++    # shortcut: static load split without load transfer; add it if the balance under braking matters
++    loads = params.mass * GRAVITY_MPS2 * np.array([rear_arm, front_arm]) / params.wheelbase
++    # longitudinal force is shared by load, so both axles keep the same fraction of their circle
++    limits = loads * math.sqrt(
++        max(0.0, road_grip**2 - (longitudinal_accel / GRAVITY_MPS2) ** 2)
++    )
++
++    def linear_forces(vy: float, yaw_rate: float) -> np.ndarray:
++        """Linear axle forces times vx, finite as vx approaches zero."""
++        return stiffness * (vx * steer_angles - vy - arms * yaw_rate)
++
++    if np.all(np.abs(linear_forces(linear_vy, linear_yaw_rate)) <= vx * limits):
++        return linear_vy, linear_yaw_rate
++
++    # 0 = linear, +-1 = at the limit in that direction
++    for saturation in itertools.product((0, 1, -1), repeat=2):
++        saturation = np.array(saturation)
++        linear_stiffness = stiffness * (saturation == 0)
++        known_forces = linear_stiffness * steer_angles + saturation * limits
++        # momentum balance multiplied by vx
++        m00 = vx + h * linear_stiffness.sum() / params.mass
++        m01 = h * vx * vx + h * (linear_stiffness * arms).sum() / params.mass
++        m10 = h * (linear_stiffness * arms).sum() / params.inertia
++        m11 = vx + h * (linear_stiffness * arms**2).sum() / params.inertia
++        rhs0 = vx * (previous_vy + h * known_forces.sum() / params.mass)
++        rhs1 = vx * (previous_yaw_rate + h * (arms * known_forces).sum() / params.inertia)
++        determinant = m00 * m11 - m01 * m10
++        vy = (m11 * rhs0 - m01 * rhs1) / determinant
++        yaw_rate = (m00 * rhs1 - m10 * rhs0) / determinant
++        forces = linear_forces(vy, yaw_rate)
++        agrees = np.where(
++            saturation == 0,
++            np.abs(forces) <= vx * limits * (1 + GRIP_RELATIVE_TOLERANCE),
++            saturation * forces >= vx * limits * (1 - GRIP_RELATIVE_TOLERANCE),
++        )
++        if agrees.all():
++            return vy, yaw_rate
++    raise RuntimeError(f"No tyre force solution at vx={vx}, road_grip={road_grip}")
+--- a/src/controller/alpasim_controller/mpc_controller.py
++++ b/src/controller/alpasim_controller/mpc_controller.py
+@@ -130,8 +130,14 @@
+     default_vehicle: SingleTrackBicycleModelParameters = field(
+         default_factory=SingleTrackBicycleModelParameters
+     )
++    # tyre-road friction coefficient of the simulated car only; None = unlimited grip
++    road_grip: float | None = None
+ 
+     def __post_init__(self) -> None:
++        if self.road_grip is not None and not (
++            math.isfinite(self.road_grip) and self.road_grip > 0
++        ):
++            raise ValueError("road_grip must be positive and finite")
+         if self.n_horizon < 1 or not math.isfinite(self.dt_mpc) or self.dt_mpc <= 0:
+             raise ValueError("MPC horizon and timestep must be positive and finite")
+         if any(not math.isfinite(v) for v in astuple(self.gains)):
+--- a/src/controller/alpasim_controller/system.py
++++ b/src/controller/alpasim_controller/system.py
+@@ -47,6 +47,7 @@
+         initial_state_grpc: common_pb2.StateAtTime,
+         controller_factory: Callable[[], MPCController],
+         vehicle_parameters: SingleTrackBicycleModelParameters | None = None,
++        road_grip: float | None = None,
+     ):
+         """Initialize the vehicle model; instantiate MPC only for trajectory input.
+ 
+@@ -55,6 +56,7 @@
+             initial_state_grpc: Initial vehicle state from gRPC
+             controller_factory: Creates the MPC on the first trajectory request.
+             vehicle_parameters: Physical parameters of this session.
++            road_grip: Friction coefficient of the simulated car; None = unlimited.
+         """
+         self._timestamp_us = initial_state_grpc.timestamp_us
+         self._reference_trajectory = None
+@@ -73,6 +75,7 @@
+             ),
+             initial_yaw_rate=initial_state_grpc.state.angular_velocity.z,
+             parameters=vehicle_parameters,
++            road_grip=road_grip,
+         )
+         self._controller: MPCController | None = None
+         self._controller_factory = controller_factory
+@@ -509,4 +512,5 @@
+         initial_state_grpc=initial_state,
+         controller_factory=create_controller,
+         vehicle_parameters=vehicle_parameters,
++        road_grip=controller_config.road_grip,
+     )

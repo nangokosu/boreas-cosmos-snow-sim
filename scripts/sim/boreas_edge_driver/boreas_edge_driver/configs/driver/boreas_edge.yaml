@@ -1,0 +1,32 @@
+# AlpaSim driver preset for our one-camera Boreas policy (`driver=boreas_edge`).
+defaults:
+  - boreas_edge_configs
+  - _self_
+
+log_level: ${wizard.log_level}
+
+model:
+  model_type: boreas_edge
+  checkpoint_path: ???  # policy YAML: checkpoint_dir, run_key, selection, output_dir, rig_from_ego (see model.py)
+  device: cuda
+  image_decode_device: cpu
+
+host: "0.0.0.0"
+port: ???
+
+inference:
+  use_cameras:
+    - camera_front_wide_120fov
+  context_length: 21  # 2 s of 10 Hz frames: the oldest input offset (configs/data_prep.yaml) plus the current frame
+  max_batch_size: 1
+  subsample_factor: 1
+
+route:
+  use_waypoint_commands: false
+
+output_dir: "/mnt/output/driver"
+
+trajectory_optimizer:
+  enabled: false
+
+plot_debug_images: false

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "boreas_edge_driver"
+version = "0.1.0"
+description = "AlpaSim driver: Alpamayo 2 Edge with our LoRA adapter, one front camera, no navigation"
+# Install editable only: the package reads ../driver_input.py and the repo's configs/ by path.
+# alpasim_driver, the policy stack and the recipe come from the driver environment (scripts/setup/driver_env.sh).
+dependencies = []
+
+[project.entry-points."alpasim.models"]
+boreas_edge = "boreas_edge_driver.model:BoreasEdgeModel"
+
+[project.entry-points."alpasim.configs"]
+boreas_edge = "boreas_edge_driver.configs"
+
+[tool.setuptools.packages.find]
+include = ["boreas_edge_driver*"]
+
+[tool.setuptools.package-data]
+"boreas_edge_driver.configs" = ["driver/*.yaml"]

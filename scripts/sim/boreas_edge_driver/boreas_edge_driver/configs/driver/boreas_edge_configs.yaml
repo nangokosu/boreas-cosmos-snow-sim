@@ -1,0 +1,15 @@
+# @package _global_
+
+runtime:
+  simulation_config:
+    # 21 camera frames and 20 ego poses span 2 s; drive on ground truth a little longer.
+    force_gt_duration_us: 2_200_000
+    skip_driver_during_force_gt: true
+    cameras:
+      - logical_id: camera_front_wide_120fov
+        # Half the Boreas camera (2448 x 2048): more pixels than the stored training frame, same aspect before the
+        # driver's 4:3 crop. The scene must give this camera the Boreas intrinsics.
+        height: 1024
+        width: 1224
+        frame_interval_us: 100_000
+        shutter_duration_us: 30_000
