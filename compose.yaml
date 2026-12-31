@@ -1,0 +1,24 @@
+# Services: cpu (default), cuda. Secrets (NVIDIA_API_KEY) come only from .env at run time.
+x-common: &common
+  working_dir: /workspace
+  volumes:
+    - .:/workspace
+    - hf_cache:/root/.cache/huggingface
+  env_file:
+    - path: .env
+      required: false
+
+services:
+  cpu:
+    <<: *common
+    image: boreas-cosmos-diffusion:cpu
+    build: {context: ., dockerfile: docker/Dockerfile, args: {VARIANT: cpu}}
+  cuda:
+    <<: *common
+    image: boreas-cosmos-diffusion:cuda
+    platform: linux/amd64
+    build: {context: ., dockerfile: docker/Dockerfile, platforms: [linux/amd64], args: {VARIANT: cuda}}
+    gpus: all
+
+volumes:
+  hf_cache:

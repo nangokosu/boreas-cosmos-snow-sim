@@ -1,0 +1,65 @@
+# Evaluation settings (consumed by metrics.py, predict.py, select_checkpoint.py, eval.py, derived_metrics.py).
+# Open-loop metrics frozen on 2026-12-26, before any test number was seen: path error decides, pace ratio is shown
+# beside it, ADE is secondary. No metric value has changed since; `test_models` and `test_drives` were added on
+# 2026-12-27. The file's sha256 is recorded in configs/frozen_settings.json. The gap-closed metric and its threshold
+# were removed on 2026-12-30, after the test results were seen.
+# Horizon breakdown in seconds; converted to waypoint indices with data_prep.yaml preprocess.target_hz.
+# 0.5 s falls between 5 Hz steps (2.5): reported as the mean of the errors at steps 2 and 3 (0.4 s and 0.6 s).
+horizon_breakdown_seconds: [0.5, 1.0, 2.0]
+# Primary scored horizon: the first 2 s of the 6.4 s output, the predicted points at 0.2·k s, k = 1…10.
+primary_horizon_seconds: 2.0
+# A frame is on a "curve" if |left| at the final waypoint exceeds this. 1.5 m ≈ 0.43 lane widths (3.5 m Ontario
+# lane), so turns and lane changes count and normal in-lane drift does not.
+curve_min_lateral_m: 1.5
+# Path error: a frame whose 6.4 s human path is shorter than this has no direction and is skipped.
+path_min_length_m: 1.0
+# Path points closer than this to the last kept one are dropped before projecting: above pose noise at standstill.
+# val_clear 6.4 s mean path error is 0.441258 at 0.05 and 0.1, 0.441543 at 0.5, against 0.443452 without it.
+path_min_chord_m: 0.1
+# A pace ratio below this is printed as TOO SLOW TO CREDIT: slower than the lowest published snow pace
+# (alpha 0.600, configs/trajectory.yaml), so a low path error from it is not an improvement.
+pace_ratio_min_credible: 0.5
+# Speed bin edges in m/s above the stopped bin (whose edge is data_prep.yaml visual_check.stopped_max_speed_mps):
+# slow (< 5 ≈ 18 km/h, turns/queues), urban (< 12.5 ≈ 45 km/h, under the 50 km/h limit on most of Glen Shields),
+# fast (above).
+speed_bin_edges_mps: [5.0, 12.5]
+# One diffusion sample per frame with this fixed seed, for selection and eval alike.
+eval_seed: 0
+# Block bootstrap over test episodes. 1000 resamples is the usual minimum for percentile CIs
+# (Efron & Tibshirani, "An Introduction to the Bootstrap", 1993, ch. 13).
+bootstrap_resamples: 1000
+# Seed of the bootstrap resampling (ratios are bootstrapped jointly from the same resamples).
+bootstrap_seed: 0
+# CI level of the bootstrap percentile intervals.
+ci_level: 0.95
+# Qualitative overlay gifs per test weather (report).
+overlay_gifs_per_weather: 4
+# Frames per gif (≈ 4 s at 5 Hz) — long enough to see a turn develop.
+overlay_gif_frames: 20
+# Canonical outputs.
+val_scores_csv: outputs/val_scores.csv
+metrics_csv: outputs/metrics.csv
+derived_metrics_csv: outputs/derived_metrics.csv
+# Per-frame primary-horizon errors per evaluated model (episode_index, test_segment, test_run, error_l2/lateral/longitudinal); input of the episode bootstrap in derived_metrics.py.
+eval_frames_dir: outputs/eval_frames
+# Experiments that play each role in the report's formulas (code reads roles from here, never branches on an
+# experiment name). baseline = clear-only stage 1; headline = sim-adj (dose-response
+# reference); unadjusted = sim (sim vs sim-adj). Dose arms are the metrics.csv rows with a real_dose_percent.
+comparison_experiments:
+  baseline: stage1
+  headline: sim-adj
+  unadjusted: sim
+# The [run_key, selection] pairs compared in every open- and closed-loop test. Key added 2026-12-27, before any test
+# number existed. Full sim-to-real: the headline model (sim-adj) never saw real snow, not even to pick its checkpoint;
+# sim-adj-real10 shows real snow added as a supplement (its checkpoint is picked on real snow validation too).
+test_models:
+  - [shared/stage1/s1000, val_clear]
+  - [snow/sim-adj/s1000, val_sim]
+  - [snow/sim-adj-real10/s1000, val_real]
+# Which drives of configs/splits.yaml `drives.test` are tested, and by which models. `models` left out = every test_models pair; `closed_loop` = also in AlpaSim. The clear drive only
+# shows that the baseline is good enough. The snow drive changed from 2021-02-02-14-07 (bare road) to
+# 2021-01-26-11-22 (snow-covered road) after the open-loop scores of the first were known. Only its held-out segment is
+# test data (splits.yaml `segments`). A test drive not listed here is not tested, and stays test-only in splits.yaml.
+test_drives:
+  "2021-09-02-11-42": {models: [[shared/stage1/s1000, val_clear]], closed_loop: false}
+  "2021-01-26-11-22": {closed_loop: true}

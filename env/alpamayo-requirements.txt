@@ -1,0 +1,3 @@
+# Extra packages installed into the Alpamayo env AFTER `uv sync --locked` (the recipe's uv.lock pins everything else).
+# Currently none. nvcc 12.8 (deepspeed needs it) is NOT a pip package: the nvidia-cuda-nvcc-cu12 wheel ships only
+# ptxas. scripts/setup/policy_env.sh installs the CUDA 12.8 toolkit from conda-forge instead.

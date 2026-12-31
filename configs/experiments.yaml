@@ -1,0 +1,61 @@
+# Experiment matrix. The ONLY place settings and experiments are defined; runs.py expands
+# this into RunSpecs and no module branches on a setting or experiment name.
+#
+# settings: name -> adverse weathers it trains/validates on. Snow is the main study. Rain and
+# combined are EXTENSIONS that have not been run; to add one, uncomment its line (yaml edit only).
+settings:
+  snow: [snow]
+  # rain: [rain]          # extension: rain/sim-adj (+ one dose)
+  # combined: [snow, rain]  # extension after rain
+
+# One seed per model. 1000 is the seed kept from the old train.yaml so the value has one
+# meaning. Seeds are added per experiment here (yaml only).
+default_seeds: &default_seeds [1000]
+
+# Real-snow dose, in percent of the snow_train arc-stratified pool, nested and seeded (configs/splits.yaml).
+# Main study: 5 and 10 %. The extension order 25 -> 50 -> 100 was fixed before any result; whether to run it is
+# decided from the val_real_snow scores of the 5/10 % runs (never test numbers). An extension added after test
+# numbers were seen is a logged, test-informed re-run.
+real_doses: [5, 10]
+real_doses_extension: [25, 50, 100]
+
+# sources: clear | synthetic_adverse | real_adverse_dose (train-set components; stage 2 trains on snow only).
+#   synthetic_adverse = the pooled Cosmos snow built from the snow-synthesis source recordings per configs/synthetic.yaml `prompt_mix`;
+#   real_adverse_dose = the first `real_doses` percent of the snow_train pool.
+# selections: val_clear | val_real | val_sim (checkpoint-selection val sets; one selected model per entry).
+# trajectory_modes: original | weather_adjusted (weather_adjusted = the `-adj` arm).
+# shared_across_settings: true -> trained once, independent of the adverse weather (run_key setting `shared`).
+# init_from: base = original Alpamayo 2 Edge weights; <experiment> = that run's selected checkpoint. Merge semantics
+#   the init_from adapter is MERGED into the weights and frozen, then a FRESH rank-32 LoRA is trained on the
+#   experiment's data; every stage-2 arm uses the same steps, learning rate and seed.
+# dose_expansion: true -> one run per entry of `real_doses`, run_key `<setting>/<experiment>-real<dose>/s<seed>`.
+experiments:
+  stage1:   # clear-only baseline: clear training recordings, train segment; also tested as-is as the clear-only baseline
+    sources: [clear]
+    selections: [val_clear]
+    trajectory_modes: [original]
+    seeds: *default_seeds
+    shared_across_settings: true
+    init_from: base
+  sim-adj:  # headline: pooled Cosmos snow, labels + history re-timed by alpha; two picks from this one run
+    sources: [synthetic_adverse]
+    selections: [val_sim, val_real]
+    trajectory_modes: [weather_adjusted]
+    seeds: *default_seeds
+    shared_across_settings: false
+    init_from: stage1
+  sim:      # ablation: the same pooled snow at the clear drive's original pace
+    sources: [synthetic_adverse]
+    selections: [val_sim, val_real]
+    trajectory_modes: [original]
+    seeds: *default_seeds
+    shared_across_settings: false
+    init_from: stage1
+  sim-adj-real:   # sim-adj data + a nested real-snow dose; selected on the real-snow val drive
+    sources: [synthetic_adverse, real_adverse_dose]
+    selections: [val_real]
+    trajectory_modes: [weather_adjusted]
+    seeds: *default_seeds
+    shared_across_settings: false
+    init_from: stage1
+    dose_expansion: true

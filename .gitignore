@@ -1,0 +1,22 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# Data and outputs — never committed (data/sequence_weather.csv IS committed)
+data/raw/
+data/processed/
+outputs/
+
+# Envs built by scripts/setup/
+.envs/
+
+# Secrets: read by docker compose; never committed
+.env
+.env.*
+
+# Test-set build folder (kept apart from the training data)
+data/test_build/

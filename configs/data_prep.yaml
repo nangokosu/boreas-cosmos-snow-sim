@@ -1,0 +1,84 @@
+# Data download + preprocessing settings (consumed by download.py, data_prep.py, visual_check.py; eval.py reads
+# preprocess.target_hz to convert horizon seconds to waypoint indices).
+
+download:
+  # Public Boreas bucket (pyboreas download.md); accessed anonymously with --no-sign-request.
+  bucket: boreas
+  # Raw pyboreas-layout root for camera_poses.csv, calib/ and the transient PNGs. Relative to the repo root.
+  raw_root: data/raw/boreas
+  # Poses + calibration only: everything else in applanix/ (~200 MB raw logs, IMU, GPS) is unused.
+  poses_and_calib_patterns: ["applanix/camera_poses.csv", "calib/*"]
+  # PNGs fetched per `aws s3 sync` call before resize+delete. Measured PNG size ~3.2 MB (S3 listing, 2026-11-12),
+  # so 200 frames ≈ 640 MB of transient disk — far below the ~25 GB free — while amortising the per-call listing of
+  # the ~12k-key camera/ prefix over many files.
+  frames_per_batch: 200
+  # Free-disk guard (download.py): refuse a batch below this many GB free. Chosen, not measured: room for several
+  # transient PNG batches (frames_per_batch above) plus the JPEG outputs. On a disk with per-user quotas
+  # the quota can bind first, so df overstates the headroom.
+  min_free_gb: 5.0
+
+preprocess:
+  # 5 Hz model rate (camera is ~10 Hz; downsampled by timestamp, not by index).
+  target_hz: 5.0
+  # Near-lossless; a 224×224 JPEG at this quality is tens of KB, so storage cost is small.
+  jpeg_quality: 95
+  # Alpamayo 2 Edge input/output contract. 64 future waypoints at 0.1 s (0.1-6.4 s) and 20
+  # past ego poses at 0.1 s (-1.9..0 s, last one at the origin) match the checkpoint exactly (
+  # driving_datasets.py:203-211, :346-371).
+  num_future_waypoints: 64
+  num_history_poses: 20
+  trajectory_step_s: 0.1
+  # Input frame offsets (s) relative to the query frame: the front-wide camera offsets of the checkpoint (
+  # model card); each takes the nearest earlier native-rate source frame.
+  input_frame_offsets_s: [-2.0, -1.0, -0.5, -0.1, 0.0]
+  # Camera-1 pixel budget [min, max] of the recipe adapter (driving_datasets.py:229-232): stored frames are
+  # resized so width x height falls inside it.
+  camera_pixel_bounds: [163840, 196608]
+  # Real frames get the generator's framing: full width kept, rows center-cropped to 4:3
+  # as in scripts/synthesis/prepare_clips.py crop_rows, so real and synthetic frames show the same field of
+  # view (otherwise framing would confound real against synthetic data).
+  crop_aspect: "4:3"
+  # Episodes are split wherever two consecutive kept frames are more than this many target periods apart.
+  # Grid-snapped selection keeps gaps within 200 ± 50 ms (half a ~10 Hz source period each side) = 1.0 ± 0.5
+  # periods, so 1.5 tolerates jitter but splits at any dropped 5 Hz frame (≥ 2.0 periods).
+  max_gap_periods: 1.5
+  # Processed output root (episodes.csv, labels.npz, trainval/ and test/ manifests + frames). Relative to the repo root.
+  processed_root: data/processed
+
+visual_check:
+  # Overlay 20 examples before any training.
+  num_examples: 20
+  # Straight-driving axis check: |left| at the last waypoint below this many metres counts as "straight". 0.5 m is
+  # well under half an Ontario lane (3.5 m), so lane changes and turns are excluded.
+  straight_max_lateral_m: 0.5
+  # Tolerated relative error between the per-step forward advance and speed × period on straight segments.
+  # 0.2 absorbs speed changes within the 2 s window (accel/decel) while still catching swapped/negated axes.
+  forward_step_rel_tolerance: 0.2
+  # Frames below this speed (m/s) count as "stopped" (waypoints must cluster at the origin). 0.5 m/s is above the
+  # Applanix velocity noise floor at standstill but below any deliberate creeping.
+  # Applies to every frame of the 2 s future window (not just t), so a car pulling away is not "stopped".
+  # Also the lowest speed-bin edge in eval (eval.py reads it from here).
+  stopped_max_speed_mps: 0.5
+  # The forward-step check runs only above this speed: at 3 m/s a step is 0.6 m, so the 20 % tolerance (12 cm) is
+  # far above cm-level Applanix pose noise; at walking pace the noise would dominate the tolerance.
+  forward_check_min_speed_mps: 3.0
+  # Left-turn sign check uses frames with yaw rate above this (rad/s, left positive). Chosen, not measured: about
+  # 3 deg/s, above straight-driving yaw noise yet met by any real turn.
+  left_turn_min_yaw_rate_radps: 0.05
+  # Height of the ego origin (Applanix sensor platform) above the road, used to drop overlay waypoints onto the road
+  # plane. Boreas paper (arXiv 2203.10168) Fig. 8, p. 5: 1.92 m ground to sensor platform; approximate per its caption.
+  ego_origin_height_above_road_m: 1.92
+  # Ego-frame yaw alignment. The calib chain leaves the ego X axis about 1.6 deg off the
+  # car's direction of travel (median -1.607 deg on 146 near-straight frames of the clear train drive), which
+  # biases straight-road labels about 0.8 m sideways at 2 s. Per drive, the yaw offset is the median angle of
+  # travel in the ego frame over near-straight moving frames, and camera_to_ego is rotated about Z to remove it.
+  # Frames used: speed at least this (m/s), so 0.5 s of travel (2.5 m or more) dwarfs cm-level pose noise.
+  heading_bias_min_speed_mps: 5.0
+  # ... and heading change over the next 2 s at most this (deg): a near-straight road, so road curvature does not
+  # leak into the offset (0.5 deg over 2 s bends the 0.5 s point by far less than the 1.6 deg being removed).
+  heading_bias_max_abs_yaw_change_deg: 0.5
+  # Travel direction = the waypoint this many seconds ahead; short enough that the path is still straight.
+  heading_bias_lookahead_s: 0.5
+  # The check fails if the corrected median travel angle on near-straight frames is farther than this from 0 (deg).
+  # 0.2 deg is 0.1 m sideways at 28 m (2 s at 14 m/s), a fifth of straight_max_lateral_m.
+  max_residual_heading_bias_deg: 0.2

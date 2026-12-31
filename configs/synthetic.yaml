@@ -1,0 +1,226 @@
+# Synthetic adverse weather from clear train-segment frames. Consumed by synthesize.py.
+# Transfer is never used at test time.
+
+# Generation path: one of A (hosted NIM), B (open weights on a GPU), C (per-frame editing),
+# D (procedural). null = not set.
+path: null
+
+# Prompt key -> {weather, text}. `snow` and `rain` are the study's first prompts. A trialled prompt's text is
+# never edited; a new idea gets a new key.
+# Each prompt names its α range in configs/trajectory.yaml alpha_ranges (used only by -adj samples).
+prompts:
+  snow:
+    weather: snow
+    text: "Heavy snowfall, snow-covered road, snow on roadside, overcast winter light, falling snowflakes, reduced visibility"
+    alpha_range: snow_storm
+  rain:
+    weather: rain
+    text: "Heavy rain, wet reflective road, rain streaks, overcast, puddles, reduced visibility"
+    alpha_range: rain_heavy
+  # Trial prompt: says what to preserve and puts snow on the street.
+  snow_preserve:
+    weather: snow
+    text: "Snowy winter driving scene filmed from a car dashcam. A thick layer of fresh snow covers the street surface and the lanes, with dark tire tracks in the snow and lane markings only partly visible; snowbanks along the curbs; snow on lawns, roofs and tree branches; falling snowflakes, overcast grey sky, soft diffuse winter light, reduced visibility. Keep exactly the same road layout, lane positions, curbs, buildings, poles, power lines, trees, traffic signs and vehicles in the same places and sizes. Photorealistic, natural colours."
+    alpha_range: snow_storm
+  # Light-snow prompt: pairs with the light-snow α range so the -adj pace matches
+  # the depicted conditions. Not trialled on the viability windows.
+  snow_light:
+    weather: snow
+    text: "Light snowfall, wet dark road with no snow cover, thin dusting of snow on lawns and roadside, overcast winter light, a few falling snowflakes, slightly reduced visibility"
+    alpha_range: snow_light
+  # Independent prompt set: drafted by a language model (gpt-6-luna) from a facts
+  # file with no Boreas frames, no real-snow description and no earlier prompt text; judged blind (no real-snow row).
+  # Provenance in data/processed/viability/prompt_generation/: facts.md sha256 1acf089c483a836a367aab7a7f668fc2a962d7b8d36f68e077c4f934041e06e9,
+  # output_raw.txt sha256 dfca5067e10ad15fef3eabc151d21c8d959cb6ab0b4e47154059654498e93440.
+  snow_ind1:
+    weather: snow
+    text: "Heavy snowfall fills the daytime scene, with deep snow covering the road and thick accumulation on tree branches and verges."
+    alpha_range: snow_storm
+  snow_ind2:
+    weather: snow
+    text: "A severe snowstorm brings dense falling snow, a fully snow-covered road, frosted roadside trees, and very limited visibility."
+    alpha_range: snow_storm
+  snow_ind3:
+    weather: snow
+    text: "Heavy snow continues over a mostly snow-buried road, with substantial roadside drifts and trees heavily coated in white."
+    alpha_range: snow_storm
+  snow_ind4:
+    weather: snow
+    text: "Light flakes fall through clear daytime air; the road is wet and slushy with little accumulation, while tree branches hold only a dusting."
+    alpha_range: snow_light
+  snow_ind5:
+    weather: snow
+    text: "Very light snowfall speckles a damp road with thin slush and almost no buildup, leaving roadside ground and trees lightly dusted."
+    alpha_range: snow_light
+  # Independent drafts for the depth-only control trial (markings partly / fully covered, bright
+  # daylight, visible snowfall); provenance in data/processed/viability/prompt_generation_depth/: facts.md sha256
+  # 4ed07696b8fd900f6021604458f00854a908a09c0244ddc179d4e5f233e971b4, output_raw.txt sha256
+  # 3c9aa719db644f9020d009d0387c9a4c8a284e6ae0313ea78f9f55ea9b8b181a. snow_storm because both depict snow on the road surface.
+  snow_ind6:
+    weather: snow
+    text: "Bright daytime, snowflakes visibly falling in front of the camera and in the distance; fresh road snow partly covers faint, broken lane markings, with pavement showing through tire tracks."
+    alpha_range: snow_storm
+  snow_ind7:
+    weather: snow
+    text: "Bright daytime heavy snowfall, snowflakes visibly falling in front of the camera and in the distance; packed snow uniformly covers the road, with no lane-marking paint visible."
+    alpha_range: snow_storm
+  # Second depth-only trial (2 new prompts beside snow_ind6; the curves of snow_ind3/7 blanked
+  # the road white). Drafted blind from look criteria only (wet or partly snow-covered road, markings and road edges visible
+  # on curves, roadside snow, visible snowfall, bright daylight); provenance in
+  # data/processed/viability/prompt_generation_depth2/: facts.md sha256
+  # 2307b2d7565e7e2e942e5ed3ed9594f3a4347133fd798b049430baaa89d397e2, output_raw.txt sha256
+  # 09b0ab9ff17cc000bc6807c86550f74c2687ffa24fcf7e7920ed6091acc9288f. alpha_range as the drafter labelled each prompt.
+  snow_ind8:
+    weather: snow
+    text: "Bright daytime, visible snowflakes falling near and far; wet dark pavement, slushy edges and gutters, clear lane markings and road edges, snow on roadside."
+    alpha_range: snow_light
+  snow_ind9:
+    weather: snow
+    text: "Bright daytime, visible snowflakes falling near and far; thin patchy road snow, dark tire tracks and bare pavement showing, lane markings and road edges visible in places, snow on roadside."
+    alpha_range: snow_storm
+
+  # Third trial (snow_ind6/8/9 left the straight road bare or wet-looking; each prompt run with both
+  # edge+depth (nano) and depth-only (nano_depth) control). Drafted blind from look criteria only (white snow layer on most of the
+  # road, dark tire tracks, faint markings, no wet/rain wording); provenance in data/processed/viability/prompt_generation_depth3/:
+  # facts.md sha256 a1fb8b1d3d5b67ff3fc7bcfc62e86b0e76bad5233bb7db228b8ba844a471b0ff, output_raw.txt sha256
+  # b4220cef63466d09d1e967c60eeffc27c84f5e406cb302607539db3a6b334d20. alpha_range as the drafter labelled each prompt.
+  snow_ind10:
+    weather: snow
+    text: "Bright daytime, light snowflakes visible near and far, continuous thin white snow covers most of the road, two darker tire tracks, faint lane markings, snow along roadsides."
+    alpha_range: snow_light
+  snow_ind11:
+    weather: snow
+    text: "Bright daytime, heavy snowflakes visible near and far, thick white snow covers the road at a distance, darker tire tracks, faintly readable road edges and lane lines, deeper roadside snow."
+    alpha_range: snow_storm
+  # Fourth trial (beside snow_ind10/11 with depth-only control, a fourth prompt with more road
+  # snow: road fully covered, lane markings hidden, darker tyre tracks and road edges kept; two candidates, depth-only control).
+  # Drafted blind from look criteria only; provenance in data/processed/viability/prompt_generation_depth4/: facts.md sha256
+  # 7de6fd379041c40d8fa005a15241a80f1e187e49e43dc15882d74befaaab49ab, output_raw.txt sha256
+  # d4356cb75eb58c51f86b3cdda69c67f629c93204ec55d770644d399c5d8e227a. alpha_range as the drafter labelled each prompt.
+  snow_ind12:
+    weather: snow
+    text: "Bright daytime, fresh snow covers the road; hidden markings, two darker compacted tracks per lane, curbs and low snowbanks define edges; moderate visible flakes fall near and far."
+    alpha_range: snow_storm
+  snow_ind13:
+    weather: snow
+    text: "Bright daytime, deep snow covers the entire road; packed, slightly grey tire tracks follow lanes, plowed snowbanks on both edges define its shape; heavy visible flakes fall near and far."
+    alpha_range: snow_storm
+
+# Pooled mix: weather -> {prompt_key: weight}. assign_prompts(clips, prompt_mix,
+# seed) gives each snow-synthesis source clip ONE prompt, seeded and stratified by drive and arc position, so any number of prompts
+# combine into one training set by editing this block only. Weights are equal and were fixed before any
+# result; they are normalised per weather. Prompts are admitted by eye from the trials: the snow
+# keys admitted are snow_ind10, snow_ind12 and snow_ind13 (depth-only control; snow_ind6 and snow_ind11 dropped; snow_ind1..5 were
+# trialled with edge + depth control, snow_ind3/7 with depth-only control; snow_ind8/9 failed the second trial (bare or wet-looking straight road); snow_ind12/13 came from the fourth trial (more road snow, edges kept)); a dropped key is removed here before synthesis. The mix may
+# be changed by editing it, running `synthesize` (renders only missing (clip, prompt) pairs) and re-running assemble.
+prompt_mix:
+  snow: {snow_ind10: 1, snow_ind12: 1, snow_ind13: 1}   # depth-only control; snow_ind11 was dropped because it looked too close to snow_ind10
+  rain: {rain: 1}                                     # rain extension only
+
+# Seed for the prompt assignment (fixed once so re-assembly is deterministic).
+prompt_assignment_seed: 0
+
+# Clip registry written by the transfer runner: one row per rendered (source clip, prompt_key) pair. Rows stay
+# pending (no quality gate is run) and count as accepted.
+clips_registry: data/processed/synthetic/clips.csv
+
+# Controls computed from the clear RGB (Transfer2.5-2B has no lidar control).
+controls: [control_input_depth, control_input_seg, control_input_edge, control_input_vis]
+
+# Synthetic budget: the number of synthetic snow samples is set by the Cosmos GPU-hour budget (scripts/counts.py), not by
+# matching real snow counts. null = not set.
+synthetic_gpu_hours_budget: null
+
+# Generator control path for production synthesis (transfer_client.py): depth-only control so snow can cover lane markings
+# (chosen from the prompt trials).
+generator_model: nano_depth
+# Frames per rendered clip: the viability renders used 93-frame clips (clip.json output_frames 93, and the prompt trials); kept so production clips match the measured cost (2087-2255 s per clip on an RTX A6000).
+synthesis_clip_frames: 93
+# Clip ids rejected by hand (never embedded): every clip labelled artifact or borderline in
+# data/diagnostics/hood_artifact_review_labels.csv (mirrored-bonnet hood artifact, labelled by eye); list printed by scripts/hood_rejected_clips.py.
+rejected_clips:
+  - 2021-10-15-12-35_c25_p0_k1
+  - 2021-10-15-12-35_c27_p1_k1
+  - 2021-10-15-12-35_c27_p1_k2
+  - 2021-10-15-12-35_c30_p0_k2
+  - 2021-10-15-12-35_c31_p0_k1
+  - 2021-10-15-12-35_c31_p0_k2
+  - 2021-10-15-12-35_c32_p0_k0
+  - 2021-10-15-12-35_c32_p0_k1
+  - 2021-10-15-12-35_c34_p0_k1
+  - 2021-10-15-12-35_c34_p0_k2
+  - 2021-10-15-12-35_c35_p0_k0
+  - 2021-10-15-12-35_c35_p0_k1
+  - 2021-10-15-12-35_c40_p0_k1
+  - 2021-10-15-12-35_c41_p0_k0
+  - 2021-10-15-12-35_c41_p0_k2
+  - 2021-10-15-12-35_c44_p1_k1
+  - 2021-10-15-12-35_c45_p0_k0
+  - 2021-10-15-12-35_c45_p0_k1
+  - 2021-10-15-12-35_c48_p0_k1
+  - 2021-10-15-12-35_c4_p0_k0
+  - 2021-10-22-11-36_c36_p0_k0
+  - 2021-10-22-11-36_c36_p0_k1
+  - 2021-10-22-11-36_c36_p0_k2
+  - 2021-10-22-11-36_c40_p0_k1
+  - 2021-10-22-11-36_c41_p0_k2
+  - 2021-10-22-11-36_c44_p0_k2
+  - 2021-10-22-11-36_c47_p1_k0
+  - 2021-10-22-11-36_c48_p0_k1
+  - 2021-10-22-11-36_c50_p1_k0
+  - 2021-10-22-11-36_c50_p1_k1
+  - 2021-10-22-11-36_c51_p0_k0
+  - 2021-10-22-11-36_c51_p0_k1
+  - 2021-10-22-11-36_c51_p0_k2
+  - 2021-10-22-11-36_c54_p0_k1
+  - 2021-10-22-11-36_c63_p0_k0
+  - 2021-10-22-11-36_c6_p1_k0
+  - 2021-11-02-11-16_c25_p0_k2
+  - 2021-11-02-11-16_c27_p1_k1
+  - 2021-11-02-11-16_c28_p0_k0
+  - 2021-11-02-11-16_c28_p0_k1
+  - 2021-11-02-11-16_c32_p0_k1
+  - 2021-11-02-11-16_c32_p0_k2
+  - 2021-11-02-11-16_c33_p0_k0
+  - 2021-11-02-11-16_c33_p0_k1
+  - 2021-11-02-11-16_c37_p0_k0
+  - 2021-11-02-11-16_c38_p0_k2
+  - 2021-11-02-11-16_c39_p0_k0
+  - 2021-11-02-11-16_c41_p0_k0
+  - 2021-11-02-11-16_c41_p0_k2
+  - 2021-11-23-14-27_c15_p0_k2
+  - 2021-11-23-14-27_c18_p0_k0
+  - 2021-11-23-14-27_c20_p0_k2
+  - 2021-11-23-14-27_c22_p0_k0
+  - 2021-11-23-14-27_c22_p0_k2
+  - 2021-11-23-14-27_c23_p0_k0
+  - 2021-11-23-14-27_c23_p0_k1
+  - 2021-11-23-14-27_c24_p0_k2
+  - 2021-11-23-14-27_c27_p0_k0
+  - 2021-11-23-14-27_c27_p0_k1
+  - 2021-11-23-14-27_c27_p0_k2
+  - 2021-11-23-14-27_c28_p0_k2
+  - 2021-11-23-14-27_c30_p0_k0
+  - 2021-11-23-14-27_c30_p0_k1
+  - 2021-11-23-14-27_c32_p0_k0
+  - 2021-11-23-14-27_c33_p0_k0
+  - 2021-11-23-14-27_c33_p0_k1
+  - 2021-11-23-14-27_c34_p0_k2
+  - 2021-11-23-14-27_c35_p0_k0
+  - 2021-11-23-14-27_c36_p0_k1
+  - 2021-11-23-14-27_c36_p0_k2
+  - 2021-11-23-14-27_c37_p0_k0
+  - 2021-11-23-14-27_c37_p0_k1
+  - 2021-11-23-14-27_c43_p0_k0
+# Hood-artifact scan (scripts/hood_artifact_scan.py; added after contact sheets showed an
+# enlarged, mirrored bonnet drawn over the lower third of some 2021-11-23-14-27 renders). Diagnostic only: it changes no data.
+hood_artifact_scan:
+  # Band of rows (fraction of frame height, top to bottom) scored: the artifact spans about 0.55-0.85 of the height in the
+  # contact sheets, while the real bonnet in every snow_synth_source source.mp4 starts below about 0.82 (by eye); the band stops above the real bonnet so it measures road, not hood.
+  band_top_fraction: 0.55
+  band_bottom_fraction: 0.80
+  # Score threshold that flags a clip; null until it is chosen from the scan's labelled-frame separation table and its
+  # contact sheets (the script then only reports scores).
+  flag_threshold: null
+  # Which score flag_threshold applies to (motion_score or structure_score); null until chosen with the threshold.
+  flag_score: null

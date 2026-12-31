@@ -1,0 +1,61 @@
+# Recording roles, chunking and dose settings. Consumed by data_prep.py and splits.py.
+# The allocation is fixed here and hashed before any eval.
+
+# Recording allocation (recordings are named by timestamp ID).
+# Tags per recording come from data/sequence_weather.csv (hand tags: data/sequence_tags_hand.csv).
+# Every recording has one role, except 2021-01-26-11-22, which appears in snow_train (its train segment) and in `test`
+# (its held-out segment) and is listed in `segments` below.
+drives:
+  # Clear training recordings: clear daytime recordings, train segment, stage-1 training.
+  clear_train: [2021-04-08-12-44, 2021-05-06-13-19, 2021-05-13-16-11, 2021-06-03-16-00, 2021-06-17-17-52, 2021-09-07-09-35]
+  # Clear validation recording: one clear recording held out whole; val_clear and (via its Cosmos-snow twins) val_sim_snow.
+  clear_val: [2021-11-02-11-16]
+  # Snow-synthesis source recordings: Cosmos-snow synthesis source, train segment (leaf-off autumn, closest to winter scenes); never trained on as clear in stage 2.
+  snow_synth_source: [2021-10-15-12-35, 2021-10-22-11-36, 2021-11-23-14-27]
+  # Real-snow training pool: real-snow dose pool, train segment only. The only recording with snow on the road.
+  snow_train: [2021-01-26-11-22]
+  # Real-snow validation recording: whole recording on the train segment; selects the dose arms and the `realval` pick of the sim arms.
+  snow_val: [2020-12-01-13-26]
+  # Test: read only by eval.py via outputs/test_sets.json. Clear 2021-09-02-11-42; snow 2021-02-02-14-07
+  # (both segments) and 2021-01-26-11-22 (held-out segment only, own row); rain 2021-04-29-15-55 is extension-only.
+  test: [2021-09-02-11-42, 2021-02-02-14-07, 2021-01-26-11-22, 2021-04-29-15-55]
+  # Extension roles (rain); unused by the snow study.
+  rain_train: [2021-07-20-17-33]   # rain training recording
+
+# Which segments of a recording each of its roles uses. A recording not listed here uses its role's default: train roles
+# (clear_train, clear_val, snow_synth_source, snow_train, snow_val, rain_train) train segment only; `test` both segments. 2021-01-26-11-22 is the one recording split
+# by segment: it is the only one with snow on the road, so the dose pool needs its train segment, and its held-out segment is
+# test only. Read by data_prep.py / splits.py.
+segments:
+  2021-01-26-11-22: {snow_train: [train_segment], test: [heldout_segment]}
+  2021-02-02-14-07: {test: [heldout_segment, train_segment]}
+  2021-09-02-11-42: {test: [heldout_segment, train_segment]}
+  2021-04-29-15-55: {test: [heldout_segment, train_segment]}
+
+# Recordings excluded from every role (no use for the snow study); kept here so the allocation is auditable.
+excluded:
+  - 2021-01-15-12-17   # Snow-patches (patchy snow on lawns, bare road)
+  - 2021-01-19-15-08   # Snow-patches
+  - 2020-11-26-13-58   # Snow-patches
+  - 2021-09-14-20-00   # Night
+  - 2021-08-05-13-34   # fragmented: 22 of 38 episodes split, 1.438 query frames/s
+
+# Recipe audit_split default: at least this many hours between any test drive and any train/val
+# drive. Checked by splits.py from the drive timestamps in the sequence names.
+min_test_gap_hours: 24
+
+# Each single-segment stretch is cut into time chunks of this length; one chunk = one episode. 30 s =
+# 150 frames at 5 Hz: long enough that the per-episode loss stays small, short enough that a dose of a few percent is
+# still several chunks.
+chunk_seconds: 30.0
+
+# Val sets are WHOLE recordings (clear_val, snow_val), not blocks of a train drive so no val_fraction key exists.
+# Real-snow doses (configs/experiments.yaml real_doses) are NESTED, seeded, arc-stratified subsets of the snow_train train-segment
+# chunks: the 5 % set is inside the 10 % set, and so on for the extension doses.
+# Seed for drawing the nested dose subsets and any other seeded placement (fixed once; identical for every experiment).
+subset_seed: 0
+# Arc strata for the real-snow doses: the snow_train episodes, in chunk order (= arc order on the one loop), are cut into this
+# many contiguous equal-count strata and interleaved round-robin, so even the smallest dose (5 %) draws from more than one
+# stretch of the train segment instead of one place. 5 keeps several episodes per stratum at the snow_train pool size
+# (49 episodes, data/processed/episodes.csv, 2026-12-20). Fixed before any stage-2 result.
+dose_arc_strata: 5

@@ -1,0 +1,266 @@
+# Closed-loop (AlpaSim) settings. Read by scripts/sim/closed_loop_metrics.py,
+# scripts/sim/rollout_checks.py, scripts/sim/boreas_to_ncore.py, detect_vehicles.py, vehicle_tracks.py and
+# score_rollouts.py.
+route_metrics:
+  # The human route keeps a point only when it is at least this far (m) from the last kept one, and needs at least
+  # this much road after the policy starts. Above standstill pose noise (millimetres to centimetres), so a parked clip
+  # has no route; same value as configs/eval.yaml path_min_chord_m. If the human covers less than this in the compared
+  # time, pace_ratio is NaN: there is nothing to compare with.
+  route_min_chord_m: 0.1
+  # The car has left the path when it is farther than this (m) sideways from the human's path. AlpaSim's own cutoff
+  # (base_config.yaml eval.aggregation_modifiers.max_dist_to_gt_trajectory): AlpaSim's own
+  # settings are kept wherever it has one.
+  departure_limit_m: 4.0
+
+rollout_checks:
+  # Each query's plan is compared with what the car then did this far ahead (s). One 0.1 s step is too short to tell a
+  # sideways swerve from controller lag; over 0.5 s it shows, while the car has replanned only a few times.
+  tracking_horizon_s: 0.5
+  # Refuse a rollout whose summed |motion - plan| exceeds this share of the summed larger of the two displacements.
+  # On the contract-test cases an honest car gives up to 0.15 (lagging 5 % on a sharp swerve, where replanning alone
+  # departs from the first plan) and a car replaying the recording gives 0.30 to 1.0 when its plan differs; 0.2 is
+  # between them. From synthetic cases only.
+  max_tracking_error_fraction: 0.2
+  # Minimum motion (m). The rollout has no heading, so it is the direction from the last position at least this far
+  # back: a standing car's centimetre jitter must not set it, and at driving speed one 0.1 s step already exceeds it.
+  # For the same reason a planned and a driven (or recorded) displacement both shorter than this carry no error.
+  heading_min_chord_m: 0.05
+  # The car is refused for driving the recording when the plan departs from it and yet the car's motion over the horizon
+  # differs from the recording's by less than this share of that motion. From a
+  # simulation of noise-free 0.1 s samples: replays 0.03 m off, straight to 8 m radius,
+  # give at most 0.00440; honest cars give at least 0.00695 (plan pace 1.06 x controller gain 0.95). So a car whose
+  # pace x gain stays this close to 1 is refused too, and a replay with position noise, a tighter curve or a larger
+  # offset on a curve can pass. Simulated, not measured.
+  max_replay_motion_fraction: 0.0055
+  # The car counts as copying the recording when no driven position is farther than this (m) from the recording at the
+  # same time: a simulated car driven by a controller never reproduces a recording to centimetres unless it is replayed.
+  # Only needed for plans that depart beyond the tracking horizon, which the share above cannot see.
+  replay_position_tolerance_m: 0.02
+  # A copying car is refused when its plans differ from the recorded future by more than this share at any look-ahead
+  # time (a plan 10 % slower gives 0.1). Above the heading error on a curve (half a 0.1 s step of yaw, about 0.01 rad
+  # at 0.2 rad/s) and the position tolerance over one step of driving (0.02 m of 0.8 m). Chosen, not measured.
+  max_replay_plan_departure_fraction: 0.05
+
+ncore:  # Boreas clip -> NCore dataset for NuRec (scripts/sim/boreas_to_ncore.py)
+  # Clip length (s): one scene per 20 s clip.
+  clip_duration_s: 20.0
+  # Longest stretch (s) without a camera frame or lidar scan, the clip's two ends included, before the clip is refused as
+  # incomplete: the slowest sensor runs at 10 Hz, so this allows one missing sample and refuses two in a row.
+  max_sensor_gap_s: 0.25
+  # Falling-snow filter: a lidar return is dropped only if it is near, faint AND above the road. Deliberately weak,
+  # because near faint returns are not cleanly separable from real structure; it removed 0.33 % of the snow clip's
+  # points, own-car returns included (2026-12-25).
+  clutter_max_range_m: 10.0  # snowflakes only return close to the car
+  clutter_max_intensity: 2  # raw 0-255 scale: only the faintest returns
+  clutter_min_height_above_road_m: 0.5  # never drop road or kerb points
+  # Returns inside this box around the ego origin are our own car.
+  ego_box_half_length_m: 2.6
+  ego_box_half_width_m: 1.1
+  # The car's hood in the 2448 x 2048 image (x, y pixels): one outline for all drives (same car and camera mount), drawn
+  # just outside the hood on the two val recordings' frames. Hood pixels left unmasked can be rebuilt as road (clear
+  # scene, 2026-12-26).
+  hood_mask_polygon: [[0, 1830], [380, 1815], [520, 1730], [680, 1665], [860, 1635], [980, 1605], [1200, 1585], [1400, 1600], [1600, 1640], [1760, 1662], [1920, 1725], [2080, 1820], [2448, 1850], [2448, 2048], [0, 2048]]
+
+vehicle_removal:
+  # Label names (Cityscapes list of the NuRec label tool) of everything that can move: it smears in a static scene.
+  # The label tool's "egocar" is not listed: the hood has its own mask.
+  movable_classes: [person, rider, car, truck, bus, train, motorcycle, bicycle]
+  # Extra growth of the camera mask only, in full-image (2448x2048) pixels, for car shadows (not labelled as cars).
+  # NuRec grows the excluded area by 10 iterations itself, so the total is 50 px; on six frames of the clear val clip
+  # the road shadows lie inside the 50 px outline (checked by eye, outlines at 10, 30, 50 and 80 px).
+  extra_mask_growth_px: 40
+  # NuRec's own box padding (configs/dataset/ncore.yaml valid_pixels_ / valid_lidarpoints_cuboid_track_params). NuRec
+  # adds it to the box's full length, width, height (half on each side). Used with --vehicles tracks.
+  track_pixel_padding_m: [1.0, 1.0, 0.25]
+  track_point_padding_m: [0.5, 0.5, 0.25]
+
+car_detection:  # CenterPoint on Boreas lidar (scripts/sim/detect_vehicles.py)
+  # Two validation clips, used to check the detector. Not a permission list: which
+  # clips may be read follows from the drive's role (boreas_to_ncore.check_clip_role).
+  clips:
+    - {recording: "2020-12-01-13-26", start_us: 1606847423846174}
+    - {recording: "2021-11-02-11-16", start_us: 1635866499499365}
+  model: centerpoint-voxel0075.nuscenes.mmdet3d  # torch-pointcloud 0.0.23; pretrained on nuScenes, never fine-tuned
+  weights_revision: 9562be6b9543edf831e9a96c30ea5027d4a8918a
+  # Lidar history per detection (s): the detector was trained on 10 sweeps at 20 Hz. Chosen on the labelled drive
+  # (car_detection_tuning).
+  sweep_seconds: 0.5
+  # Multiplies the raw 0-255 Boreas intensity; nuScenes intensity is also 0-255. Chosen on the labelled drive.
+  intensity_scale: 0.5
+  # Score to accept a box without camera support. Highest F1 on the labelled drive's tuning stretch.
+  score_threshold: 0.6
+  # Score to keep a box for the camera check: the detector's own output floor in mmdet3d's test config.
+  low_score_threshold: 0.1
+  # Bird's-eye overlap above which the lower-scoring of two boxes is a duplicate: mmdet3d's CenterPoint nms_thr.
+  duplicate_iou_threshold: 0.2
+  # The package default (120000) is for sparse nuScenes sweeps; Boreas has 128 beams. Occupied cells can never exceed
+  # lidar points, and the most points in 5 consecutive scans of the three test clips downloaded on 2026-12-27 is
+  # 1088880. The script still stops if the limit is reached; a clip below it gets the same boxes with any higher limit.
+  max_num_voxels: 1500000
+  # nuScenes class names kept as vehicles; people and barriers are not tracked.
+  vehicle_classes: [car, truck, construction_vehicle, bus, trailer, motorcycle, bicycle]
+  # A weak box is kept only if movable-class pixels fill at least this share of its projected outline. Chosen, not
+  # measured: a car fills well over half of the outline of its own box, a neighbour's edge fills little.
+  min_vehicle_pixel_fraction: 0.3
+  # A box with less than this share of its projected outline inside the image is judged by score alone. Chosen (half),
+  # not measured.
+  min_in_image_share: 0.5
+  # A box without vehicle pixels is hidden when at least this share of the lidar returns inside its outline are nearer
+  # than the whole box: a majority. Chosen, not measured.
+  min_hidden_lidar_share: 0.5
+  # Smallest uncovered vehicle-pixel blob reported as missed (share of the image), to leave out mask speckles; same value
+  # as car_fidelity.min_vehicle_pixel_share. Chosen, not measured.
+  min_missed_blob_share: 0.001
+
+car_detection_tuning:  # how the car_detection settings above were picked, on Boreas's hand-labelled drive (objects-v1)
+  # Both stretches are trimmed to scans whose points, and those of the longest sweep before them (0.5 s), lie inside the
+  # camera poses: this drive is cut into pieces, and the scans at each piece's ends are not covered by poses.
+  # Settings are picked here (pyboreas splits.obj_sample[0]); both ends are scan stems and included.
+  tuning_stretch_us: [1598990052735538, 1598990071402579]
+  # Accuracy is reported here, never used for picking (an obj_train entry; obj_test is never read).
+  report_stretch_us: [1598988939682210, 1598988958659893]
+  # 0.1 = the current scan only (scans are 0.1 s apart); 0.5 = the detector's training history; 0.3 between them.
+  sweep_seconds_grid: [0.1, 0.3, 0.5]
+  # Unchanged, halved and doubled: how Boreas intensity compares with nuScenes's is not known.
+  intensity_scale_grid: [0.5, 1.0, 2.0]
+  # From the detector's output floor (low_score_threshold) up. 0.6-0.8 were added because the first pass picked 0.5, then
+  # the end of the grid (tuning stretch only; the report stretch had not been run).
+  score_threshold_grid: [0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+  # Selection rule, fixed before any result: highest F1 at this ground-plane centre distance on the tuning stretch,
+  # ties to the smaller median centre error. 2 m is nuScenes's usual loose match.
+  match_distance_m: 2.0
+  # Detector classes are merged into one "vehicle" class, scored against these label types (Misc: bus, truck, tram).
+  truth_label_types: [Car, Misc]
+  # Neither a hit nor a false alarm: the detector's motorcycle and bicycle classes may fire on a ridden bicycle.
+  ignored_label_types: [Cyclist]
+  # Labels with no lidar point cannot be seen by a lidar detector (nuScenes's evaluation drops them too).
+  min_label_points: 1
+  # The detector's +/-54 m square. Labels and unmatched detections farther than this (ground range, a disc inside the
+  # square whatever its axes) are left out.
+  detector_half_range_m: 54.0
+  distance_band_edges_m: [0, 20, 40, 54]
+
+car_tracks:  # scripts/sim/vehicle_tracks.py
+  # A detection joins a track when it is within this distance (m) of the predicted position. Below the spacing of two
+  # cars side by side (about a 3 m lane), above the detector's scan-to-scan jitter.
+  link_distance_m: 2.0
+  # Longest stretch (s) without a detection that is filled in; longer gaps end the track. At 0.104 s
+  # between scans, 3 missed scans still join and 4 split.
+  max_gap_s: 0.5
+  # Fewer detections than this are treated as a false alarm (half a second at 10 Hz).
+  min_detections: 5
+  # A track that moves less than this (m) in total is parked: one fixed position and heading. NuRec's own limit.
+  min_moving_displacement_m: 1.0
+  # Path smoothing window (s): same length as the longest filled gap.
+  smoothing_window_s: 0.5
+  # Below this speed (m/s) the motion direction is noise and the detector's heading is used: 1 m (the parked limit) over
+  # the 0.5 s smoothing window. Chosen, not measured.
+  min_heading_speed_mps: 2.0
+  # Detector class -> NuRec's own label name (configs/model/gaussians/composite/dynamic_gaussians.yaml): NuRec does not
+  # draw an unlisted name. A class missing here stops the converter.
+  ncore_class_names: {car: automobile, truck: heavy_truck, bus: bus, trailer: trailer,
+                      construction_vehicle: other_vehicle, motorcycle: motorcycle, bicycle: bicycle}
+
+collision:  # with_cars variant
+  # AlpaSim's own at-fault rule (eval aggregation: collision_at_fault = front or lateral). A rear hit is reported only:
+  # replayed cars cannot brake for us, so counting it would punish slower driving.
+  at_fault_contacts: [front, lateral]
+  # AlpaSim hides cars tracked for less than 3 s by default; oncoming cars are in view for less than that.
+  min_traffic_duration_us: 0
+
+car_fidelity:  # decision rule for the car boxes, written 2026-12-26 before any with-cars scene was built
+  plan_horizon_s: 2.0  # the study's primary horizon
+  # A frame has a car in view when movable-class pixels cover at least this share of the image (about 70 x 70 px).
+  min_vehicle_pixel_share: 0.001
+  # CenterPoint passes if the median plan difference (real vs simulated image) in car frames is within this percentile
+  # of the frames without cars, and is smaller than in the old scene.
+  car_free_percentile: 95
+  # PSNR and edge F1 inside vehicle pixels must both improve, while the background may lose at most this much PSNR (dB):
+  # smaller than a visible difference, larger than run-to-run noise of two reconstructions (assumed, not measured).
+  max_background_psnr_loss_db: 0.5
+
+hazards:  # scripts/sim/plant_car.py; strengths come from physics and published values, never from our models' scores
+  # AlpaSim's IDM traffic constants (alpasim src/trafficsim/alpasim_trafficsim/track_idm/config.py): comfortable
+  # braking b = 2.0 (:17), braking limit b_max = 6.0 (:19). Braking we need (stopped car) or of the car ahead: 4.0,
+  # halfway between the two; one strength only, not chosen from model scores.
+  needed_braking_mps2: [4.0]
+  # The stopped car on a snow-slippery road: AlpaSim's IDM comfortable braking b = 2.0 (:17), below the snow grip limit.
+  slippery_needed_braking_mps2: 2.0
+  standstill_gap_m: 2.0  # IDM minimum standstill gap s0 (same file :23)
+  following_time_s: 1.5  # IDM desired time headway T (same file :21)
+  lead_hold_s: 2.0  # the car ahead keeps its speed this long after the handover, then brakes; chosen, not measured
+  # Braking force coefficient of a mid-size car at -6 C: packed snow 0.35 (SAE 960652, abstract).
+  road_grip: {snow: 0.35}
+  comfortable_braking_mps2: 2.0  # IDM b (:17); used by the needless-stop score
+  # AlpaSim's braking command limit for its car: src/controller/alpasim_controller/mpc_impl/nonlinear_mpc.py:281, the
+  # default controller (wizard/configs/controller/default.yaml:1); the linear and SQP ones also use -9.
+  max_braking_mps2: 9.0
+  # One donor car in every hazard scene, baked in as a new track with this id (plant_car.py DONOR_STEPS), so that only
+  # the braking differs between scenes. Donor rule: the car of a validation scene, facing our way, movable, seen from
+  # behind, longest tracked: car_003 of clear_with_cars. donor.ply is stored in BOREAS_CL_ROOT under donor_car/.
+  donor_car:
+    track_id: donor_car
+    source_scene: clear_with_cars
+    source_track: car_003
+    sha256: 0faec815e81f950be8672d03d5e15d8414f479729fc580f998769b61fbf3b41a
+
+stop_cause:  # settings of a diagnostic of why the car stops; no script here reads them
+  # The verdict window was moved to the start of the plan's collapse after one verdict of the earlier standstill window
+  # had been seen. Both windows are still reported.
+  # Standstill window (s) around the stop.
+  seconds_before_stop: 3.0
+  seconds_after_stop: 1.0
+  # Normal plans before the collapse (s): shown in the figure, in neither verdict window. They still count in the case D
+  # reproduction check.
+  seconds_before_onset: 3.0
+  # Verdict window: onset .. onset + this (s).
+  seconds_after_onset: 1.0
+  # Case E, the human's path driven slower.
+  speed_factors: [0.90, 0.75, 0.50]
+  # Case D repeats the driver's call with the same seed on the same GPU. Two GPU models differ by at most 0.6 mm in ADE
+  # (a mean); the largest single point can be larger, so 1 cm, far below what moves a pace ratio across 0.5.
+  reproduction_tolerance_m: 0.01
+
+scene_building:  # scripts/sim/build_scene.py
+  # A GPU step is refused below this much free space on the work disk (GiB): about twice what one clip's build needs,
+  # so a build that starts can finish even if the disk fills from elsewhere.
+  min_free_gib: 30
+clip_rule:  # scripts/sim/pick_clips.py: which 20 s clips become closed-loop scenes (frozen settings)
+  # Clips per (recording, segment), evenly spaced along the loop. 2 clips: not conclusive, weaker claims. Both on the
+  # held-out segment: the train segment of 2021-01-26-11-22 is training data.
+  clips_per_segment: {train_segment: 0, heldout_segment: 2}
+  # {recording: {start_us: reason}}: clips whose scene cannot be built; no clip may overlap one. A replacement is
+  # chosen by position only, never by a score.
+  unbuildable_clips: {"2021-01-26-11-22": {1611679372890006: "its scene could not be built in 3 attempts (NaN in the reconstruction); replaced after the first clip's scores were seen"}}
+  # Seconds of the recording before and after a clip, inside the same segment: one lidar detection history
+  # (car_detection.sweep_seconds), which also covers the poses and half scans the converter reads around the clip.
+  recording_margin_s: 0.5
+  # No U-turn: two places of a clip this near each other (m) may not be farther apart along the road (m); a sideways
+  # drift there could be credited as progress on the return leg. Values of the first val clips' pick.
+  self_near_m: 15.0
+  self_arc_m: 60.0
+  # AlpaSim warm-up (force_gt_duration_us 2200000): the policy takes over this long after the clip start.
+  handover_s: 2.2
+  # Length and x offset (m) of the simulated car: AlpaSim wizard/configs/vehicle/custom.yaml aabb_x_m, aabb_x_offset_m.
+  ego_length_m: 5.393
+  ego_x_offset_m: -1.3
+
+# Closed-loop evaluation campaign (scripts/sim/closed_loop_eval.py). These are frozen settings: test mode refuses a
+# file whose sha256 differs from configs/frozen_settings.json.
+closed_loop_eval:
+  # Test mode runs the models of configs/eval.yaml test_models; rehearsal mode runs rehearsal_models below.
+  runs_per_clip: 1          # repeat r of a clip uses session seed eval_seed + r * queries per run
+  control_step_s: 0.1       # host/rollout_length.sh hands it to the simulator; queries per run = ncore.clip_duration_s / this
+  gpu_idle_wait_s: 30       # how long our own last process may take to free the GPU (disk: scene_building.min_free_gib)
+  rehearsal_models: [[shared/stage1/s1000, val_clear], [snow/sim-adj/s1000, val_real]]
+  run_timeout_min: 30       # a disk can stall writes for minutes at a time, so the limit is far above a normal run
+  verdict_row: normal       # the falsification rule's row (snow, with cars), own-row drive excluded
+  # Rows in write-up order. Every row runs every selection; "models: [[run_key, selection]]"
+  # would restrict one. clear: true = also run on clear clips. road_grip names a hazards.road_grip level.
+  rows:
+    - {name: normal, scene: with_cars, clear: true}
+    - {name: stopped_car_4, scene: stopped_car_4}
+    - {name: braking_car_4, scene: braking_car_4}
+    - {name: slippery_snow, scene: with_cars, road_grip: snow}
+    - {name: stopped_car_slippery_2, scene: stopped_car_slippery_2}
+    - {name: without_cars, scene: no_cars, clear: true}

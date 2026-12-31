@@ -1,0 +1,13 @@
+# Dependencies only are baked into the image; the repo is bind-mounted at /workspace at run time.
+.env
+.env.*
+.venv/
+data/
+outputs/
+.git/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.vscode/

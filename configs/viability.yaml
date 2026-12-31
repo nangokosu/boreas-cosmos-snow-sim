@@ -1,0 +1,49 @@
+# Generator viability test settings. Read only by the scripts in scripts/synthesis/.
+
+# Source drive for the sample windows (clear train drive, train segment is not known yet; any clear frames do).
+source_drive: 2021-04-08-12-44
+# Number of sample windows per kind: "2 windows × {snow, rain}", one straight and one curve.
+window_kinds: [straight, curve]
+# Window length in source frames = one Transfer2.5 clip. build.nvidia.com/nvidia/cosmos-transfer2_5-2b says
+# control videos of "multiples of 93 frames (93, 186, 279) perform best" and output matches input length; 93 is the
+# smallest such clip (cheapest probe).
+window_num_frames: 93
+# Windows are picked only where the car moves, so geometry changes between frames (3.0 m/s = data_prep.yaml
+# visual_check.forward_check_min_speed_mps, reused for the same "clearly moving" meaning).
+min_speed_mps: 3.0
+# Straight window: total heading change across the window at most this. 5° keeps lane-following and excludes turns.
+straight_max_heading_change_deg: 5.0
+# Curve window: total heading change at least this. An intersection turn is ~90°; 60° asks that most of a turn
+# falls inside the window.
+curve_min_heading_change_deg: 60.0
+
+geometry_score:
+  # Edge maps are compared at this width (aspect kept). Native 2448 px Canny is dominated by texture noise;
+  # 640 px keeps lane markings and building outlines several pixels wide.
+  image_width: 640
+  # skimage.feature.canny default sigma.
+  canny_sigma: 1.0
+  # Edge-match tolerance as a fraction of the image diagonal: the BSDS boundary benchmark's maxDist default
+  # (Martin et al., "Learning to detect natural image boundaries", PAMI 2004; benchmark code maxDist=0.0075).
+  edge_tolerance_diagonal_fraction: 0.0075
+  # Relative depth from Depth Anything V2 Small (the depth-control family); compared by per-frame Spearman
+  # rank correlation, which ignores its unknown scale/shift.
+  depth_model_id: depth-anything/Depth-Anything-V2-Small-hf
+  # Reference pairs (real frame vs a later real frame of the same window), in native-rate frames: 1 (~0.1 s, the
+  # smallest real motion — a geometry-preserving edit should score near or above this) and 10 (~1 s, clearly moved
+  # geometry — an edit scoring near this has failed).
+  reference_frame_offsets: [1, 10]
+  # Pass thresholds: to be set from reference scores (source frame vs the next source frame at the native rate =
+  # real small motion), never guessed; null = not set.
+  min_edge_f1: null
+  min_depth_spearman: null
+
+# Real-snow look comparison (view-only, never trained on or stored for training).
+# Frames of the snow TRAIN drive (never a test drive) matched to each viability frame by nearest camera position.
+real_compare_drive: 2021-01-26-11-22
+# Match accepted only within this distance (m). Chosen, not measured: about one Ontario lane width (3.5 m) plus GPS
+# and lane-choice slack, so the matched frame shows the same stretch of road.
+real_compare_max_distance_m: 5.0
+# Match accepted only if the driving directions differ by at most this (deg), so the opposite carriageway on the
+# return leg is never picked. Chosen, not measured: well below the 180 deg of the opposite direction.
+real_compare_max_heading_diff_deg: 30.0

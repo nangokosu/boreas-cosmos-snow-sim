@@ -1,0 +1,38 @@
+# held-out segment / train segment split of the Glen Shields loop. Consumed by segments.py.
+# Renamed route -> segment on 2026-12-10.
+# Every split value is sized from TRAIN drives only; none is tuned on test-drive data.
+
+# Reference path = poses of the reference clear training recording, in float64 local metres from its first pose.
+reference_drive: 2021-04-08-12-44
+
+# held-out segment (test only) = arc-length interval [start_m, end_m) along the reference path, kept whole (no buffer inside it).
+# train segment = every other arc of the loop farther than segment_buffer_m from held-out segment (segments.py derives its intervals).
+# The held-out segment = 2.00 min of median clear-training-recording driving per recording, the centred part of the
+# 2026-12-09 usable held-out segment [6058.2, 7468.2] trimmed 323.4 m at both ends; train segment = [0.0, 6091.3) + [7435.1, 7956.7) since 2026-12-17 (segments.json);
+# 2026-12-10 sizing: 14.26 vs 10.02 min of median driving per recording (driving minutes along the arc, not labelled minutes)
+# (clear training recordings only).
+heldout_segment_arc_m: [6381.6, 7144.8]
+
+# Buffer = the minimum gap between held-out segment and any train segment frame, taken from the train segment's side only. segments.py derives it from the clear training recordings' poses
+# (applanix/camera_poses.csv, train drives only) BEFORE labels exist and writes it to segments.json (segment_buffer_m,
+# segment_buffer_derivation): (2 s past + 6.4 s future) x the clear training recordings' 95th-percentile speed + camera_sight_seconds x the
+# clear training recordings' median speed, so no held-out-segment test frame's input or label window, nor what the camera sees, reaches a trained frame.
+# How far the front camera sees ahead, as driving time (part of the buffer lower bound above). Chosen: 20 s of driving. segments.py converts it to metres with the same clear-training-recordings median speed as the buffer
+# (buffer = 290.27 m at 20 s: median 8.234 m/s, 95th percentile 14.952 m/s over the 6 clear training recordings, segments.json segment_buffer_derivation, 2026-12-17).
+camera_sight_seconds: 20
+
+# A frame farther than this from the reference path, or whose heading differs from the path's by more than
+# max_heading_diff_deg, is off_segment and excluded. Set from the train drives' projection residuals.
+# 8 m is above every clear training recording frame's offset (max 5.988 m, p99.9 4.815 m)
+# and under a parallel road's distance.
+max_segment_offset_m: 8.0
+# 45 deg keeps curves and lane changes (clear training recordings' moving-frame p95 8.068 deg) and rejects
+# opposite-direction travel; the ~178 deg clear-training-recordings tail is the reference self-overlap near arc 17-45 / 337-365 m, inside the buffer at the arc-0 join.
+max_heading_diff_deg: 45.0
+# Below this ground speed the velocity direction is noise (stopped vehicle), so segments.py skips the heading test for
+# that frame. Chosen, not measured: well under walking pace.
+min_heading_speed_mps: 0.5
+# Reference-path heading = direction to the first reference sample at least this far ahead along the path (geometry,
+# not velocity, so stops on the reference drive do not corrupt it). Chosen, not measured: longer than pose jitter,
+# shorter than any curve on the loop.
+reference_heading_lookahead_m: 2.0

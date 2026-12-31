@@ -1,0 +1,53 @@
+# Package metadata for boreas_cosmos_diffusion (src layout) and pytest configuration.
+
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "boreas-cosmos-diffusion"
+version = "0.1.0"
+description = "Camera-only open-loop trajectory prediction on Boreas with an Alpamayo 2 Edge LoRA policy; weather generalization study."
+# Developed on Homebrew python3.11; the Docker image uses 3.11 too. matplotlib 3.11.2 needs >=3.11, and one
+# minor version keeps uv.lock to a single resolution for macOS and Linux.
+requires-python = ">=3.11,<3.12"
+# Pins = versions resolved and verified on the M1 Pro on 2026-11-12.
+# asrl-pyboreas 2.0.0: same pin as boreas-weather-lora (supports Boreas-RT; later master adds radar only).
+# Project code does not import opencv-python: its bundled ffmpeg dylibs can clash with PyAV's on macOS. Pillow does
+# resize/JPEG/overlays.
+# torch and av are imported directly by scripts/synthesis/* and tests/test_cosmos3_viability.py, so they are pinned
+# explicitly at the versions already in uv.lock.
+dependencies = [
+    "asrl-pyboreas==2.0.0",
+    "awscli==1.46.3",
+    "matplotlib==3.11.2",
+    "PyYAML==6.0.3",
+    "numpy==2.4.6",
+    "Pillow==13.0.0",
+    "torch==2.10.0",
+    "av==15.1.0",
+    # Imported directly (scripts/counts.py, src visual_check.py, scripts/synthesis/*); pandas is pinned at its uv.lock
+    # version and scipy arrives via scikit-image. scikit-image was absent before (its viability tests were skipped).
+    "pandas==3.1.2",
+    "scikit-image==0.26.0",
+    # Depth estimator for the Cosmos3 depth control (scripts/synthesis/prepare_clips.py); the Alpamayo
+    # policy runs in its own env (Python 3.12, transformers 5.17.0).
+    "transformers==4.57.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# src layout: make the package importable without an editable install.
+pythonpath = ["src"]
+# Plain `pytest -q` stays offline and CPU-only; opt in with `-m realdata`, etc.
+addopts = "-m 'not realdata and not nim'"
+markers = [
+    "realdata: needs synced Boreas data under data/raw/boreas/",
+    "nim: calls the live NVIDIA endpoint (needs NVIDIA_API_KEY)",
+]

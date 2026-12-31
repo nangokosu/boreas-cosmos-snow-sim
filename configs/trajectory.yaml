@@ -1,0 +1,30 @@
+# Weather-adjusted trajectory variant. Consumed by trajectory_adjust.py / data_prep assemble.
+# α uses NO Boreas adverse data: ranges come from published speed-reduction studies (α = 1 − reduction/100).
+# One range per depicted condition (heavy snow, light snow, heavy rain); each prompt picks its range (alpha_ranges).
+
+# α ~ Uniform[alpha_min, alpha_max] per synthetic episode (α ≤ 1 slows the clear drive's pace). Each prompt in
+# configs/synthetic.yaml names its range (`alpha_range`), so the -adj pace always matches what the prompt depicts.
+# α = 1 − reduction/100 (Martin et al. Table 4.5, Agarwal et al. Tables 2-3).
+alpha_ranges:
+  # Snowstorm, slush or sticking snow on signalized arterials (heavy-snow prompts).
+  # alpha_max 0.75: Martin, Perrin, Hansen, Quintana, "Inclement Weather Signal Timings", Univ. of Utah / UDOT, July
+  # 2000, Table 4.5 (report p. 18): "Wet and Slushy ... 25%"; the authors recommend "Decrease the average dry speeds by
+  # 30 percent". https://rosap.ntl.bts.gov/view/dot/64662/dot_64662_DS1.pdf
+  # alpha_min 0.60: Maki (1999, Minnesota TH 36) via Goodwin (2002, FHWA/Mitretek) p. 3: "the average speed fell by 40%
+  # from 44 mph in normal conditions to 26 mph" in a "snowstorm with three or more inches of snow". Maki's own ITE
+  # paper not opened. https://web.archive.org/web/2020/https://ops.fhwa.dot.gov/weather/best_practices/ArterialImpactPaper.pdf
+  snow_storm: {alpha_min: 0.600, alpha_max: 0.750}
+  # Light snowfall, wet road (light-snow prompt).
+  # alpha_min 0.85 and alpha_max 0.93: Agarwal, Maze, Souleyrette, Iowa State/CTRE, Aug 2005 (Twin Cities freeways),
+  # p. 9-10: "speed reductions of 11%–15% for heavy snow (more than 0.5 inches/hour)" and "3%–5%, 7%–9%, and 8%–10% for
+  # trace, light, and moderate snow". https://cwims.intrans.iastate.edu/wp-content/uploads/2018/03/weather_impacts.pdf
+  # Arterial anchor inside the range: Martin et al. 2000 Table 4.5 "Wet and Snowing ... 13%" (α 0.87). Freeway evidence
+  # dominates this range; its conclusions also state 19%–25% for heavy snow, inconsistent with its own Table 2 (used here).
+  snow_light: {alpha_min: 0.850, alpha_max: 0.930}
+  # Heavy rain: FHWA Road Weather Management, "How Do Weather Events Impact Roads?": "Free-flow speed can be reduced
+  # ... by 6 to 17 percent in heavy rain." https://ops.fhwa.dot.gov/weather/q1_roadimpact.htm (freeway data; no
+  # arterial rain study found).
+  rain_heavy: {alpha_min: 0.830, alpha_max: 0.940}
+
+# Seed for drawing α per synthetic episode.
+alpha_seed: 0

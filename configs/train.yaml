@@ -1,0 +1,56 @@
+# Training settings shared by every run (consumed by train.py). Same config, seed list and steps budget for
+# every run; no early stopping.
+# Samples per optimizer step. Recipe per-device batch is 1 (alpamayo-recipes f8528d4 recipes/alpamayo2edge_sft/configs/sft_base.yaml:88); confirmed by a smoke run (batch 1, peak 19465 MiB allocated) and a train-loop smoke run.
+batch_size: 1
+# 4 epochs of shared/stage1 at batch_size 1 (after dropping 2021-08-05-13-34): 4 × 16245 stage-1 train query frames (outputs/splits.json + trainval/episodes.csv) = 64980 steps.
+# At 0.607 s/step (measured on an RTX A4500) that is 10.956 h of training plus 2.861 h of selection = 13.817 h.
+steps: 64980
+# Stage-2 budget (every run with init_from != base; one value for all stage-2 arms): 4 epochs of the snow/sim-adj synthetic
+# train query frames at batch_size 1, computed after assembly: ceil(4 x 4374 / 1) = 17496 (after rejecting the 73 hood-artifact clips: snow/sim-adj/s1000 TRAIN_FRAMES 4374, save_freq 1750)
+# (train.py refuses a stage-2 run while it is null).
+stage2_steps: 17496
+# Checkpoint every 10 % of the run: an interrupted run loses at most that much (resume with --resume=true), and
+# selection scores 10 checkpoints per run. train.py derives save_freq = save_fraction × steps.
+save_fraction: 0.1
+# DataLoader workers decoding the five input JPEGs per sample off the training process; 4 matches a 4-CPU machine, the smallest one trained on.
+num_workers: 4
+# Never push to the Hub.
+push_to_hub: false
+# Runs land in outputs/train/<run_key>.
+output_root: outputs/train
+# LoRA rank for every adapter (VLM language model + projector, and the action expert), identical in every arm and both stages.
+lora_rank: 32
+
+# LoRA scale alpha / rank = 1 with alpha equal to lora_rank, so the update is not rescaled by the rank choice.
+lora_alpha: 32
+# No LoRA dropout: one seed per run and a fixed step budget; regularisation is left to the frozen base.
+lora_dropout: 0.0
+# Regexes (Python re.fullmatch on module names) for the Linear layers that get an adapter. Module names from the
+# recipe source: language-model attention + MLP, the projector, and every Linear in the action expert.
+# The vision tower gets no adapter.
+lora_target_patterns:
+  - 'vlm\.model\.language_model\.layers\.\d+\.self_attn\.(q|k|v|o)_proj'
+  - 'vlm\.model\.language_model\.layers\.\d+\.mlp\.(fc1|fc2)'
+  - 'vlm\.model\.projector\.(linear_fc1|linear_fc2)'
+  - 'expert\.expert\.layers\.\d+\..*'
+# DataLoader worker start method. On a machine with vm.overcommit_memory=2, forking a large training process fails
+# with "Cannot allocate memory"; forkserver starts workers from a small server process instead.
+dataloader_multiprocessing_context: forkserver
+# Optimizer (consumed by train_loop.py). Recipe defaults, alpamayo-recipes f8528d4 recipes/alpamayo2edge_sft/configs/sft_base.yaml:93-102 and trainer.py:244-290; learning_rate is 2 × the recipe default 3.5e-6 because LoRA adapters usually need a larger rate than a full fine-tune.
+learning_rate: 7.0e-6
+# Longest-prefix multipliers on learning_rate by parameter name (sft_base.yaml:93-98).
+lr_multiplier:
+  vlm.model.visual: 0.1
+  vlm.model.projector: 0.1
+  expert: 4.0
+# AdamW weight decay, betas, epsilon and gradient-norm clip (sft_base.yaml:99-102).
+weight_decay: 0.1
+adam_betas: [0.9, 0.95]
+adam_eps: 1.0e-8
+max_grad_norm: 1.0
+# Training seed for every run (run_key suffix s1000, runs.py); one seed per model.
+train_seed: 1000
+# Required kwargs of the recipe's _DrivingDataset (alpamayo-recipes f8528d4 recipes/alpamayo2edge_sft/driving_datasets.py:190-191, no base default).
+# Values = the recipe's ONCE single-front-camera adapter (driving_datasets.py:395-396), the template our one-camera adapter follows; a train-loop smoke run ran with them.
+max_pose_gap_seconds: 1.0
+max_image_age_seconds: 0.55
