@@ -16,13 +16,13 @@ Clip 2 is the earlier one: it ends where clip 1 begins, so the two are one conti
 
 ![Normal drive, clip 1: three models in closed loop](media/closed_clip1_normal.gif)
 
-[Download mp4](media/closed_clip1_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay their recorded paths and do not react. The sim2real + real snow model passes the 4 m limit at 6.6 s (scored route 66.2 m) and later, at 15.1 s, is touched from behind by a replayed car. The no-snow model passes 4 m at 17.6 s, only after its car is beyond the end of the recorded path (reached at 16.8 s), where the distance is measured to a straight extension of that path.
+[Download mp4](media/closed_clip1_normal.mp4?raw=true). Reconstructed scene, one of 10 runs, other cars replay their recorded paths and do not react. In this run, the sim2real + real snow model passes the 4 m limit at 6.6 s (scored route 66.2 m) and later, at 15.1 s, is touched from behind by a replayed car. The no-snow model passes 4 m at 17.6 s, only after its car is beyond the end of the recorded path (reached at 16.8 s), where the distance is measured to a straight extension of that path.
 
 ### Clip 2
 
 ![Normal drive, clip 2: three models in closed loop](media/closed_clip2_normal.gif)
 
-[Download mp4](media/closed_clip2_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay their recorded paths and do not react. The recorded driver also slows to a crawl and stops at this intersection. The sim2real model first drops below 0.5 m/s at 12.7 s and is still crawling when the run ends. The no-snow model (15.5 s) and the sim2real + real snow model (14.2 s) pass 4 m only after their cars are beyond the end of the recorded path, where the distance is measured to a straight extension of it.
+[Download mp4](media/closed_clip2_normal.mp4?raw=true). Reconstructed scene, one of 10 runs, other cars replay their recorded paths and do not react. The recorded driver also slows to a crawl and stops at this intersection. In this run, the sim2real model first drops below 0.5 m/s at 12.7 s and is still crawling when the run ends. The no-snow model (15.5 s) and the sim2real + real snow model (14.2 s) pass 4 m only after their cars are beyond the end of the recorded path, where the distance is measured to a straight extension of it.
 
 ## Stopped car
 

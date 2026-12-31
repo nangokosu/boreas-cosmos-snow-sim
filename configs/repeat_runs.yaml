@@ -1,0 +1,8 @@
+# scripts/sim/repeat_runs.py: the normal closed-loop drive repeated to see the spread.
+recording: "2021-01-26-11-22"  # the closed-loop test drive whose published runs are repeated
+clips: [1611679340689895, 1611679320689828]  # published clips 1 and 2; their built scenes are reused
+segment: heldout_segment  # where both published clips are
+condition: snow  # the drive's weather, as in the published rows
+row: normal  # the only scenario repeated: other cars replayed, no planted car
+runs_per_clip: 10  # seeds per model and clip; repeat 0 is the run in results/closed_loop/results.csv
+published_results: results/closed_loop/results.csv  # the values every repeat-0 run must reproduce

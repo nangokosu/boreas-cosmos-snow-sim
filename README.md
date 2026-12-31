@@ -9,7 +9,7 @@ I built the whole loop to test whether that helps on real snow: data, training, 
 
 ![Closed loop on a reconstructed snow road: three models drive the same scene side by side, camera view above a top view](docs/media/closed_clip1_normal.gif)
 
-[Download mp4](docs/media/closed_clip1_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay their recorded paths and do not react. 
+[Download mp4](docs/media/closed_clip1_normal.mp4?raw=true). Reconstructed scene, one of 10 runs, other cars replay their recorded paths and do not react. 
 
 Footage from the [Boreas dataset](https://www.boreas.utias.utoronto.ca/#/boreas) (Burnett et al., 2023), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified: resized, overlaid, restyled with NVIDIA Cosmos 3, or reconstructed.
 
@@ -19,7 +19,7 @@ Footage from the [Boreas dataset](https://www.boreas.utias.utoronto.ca/#/boreas)
 - My results compare three models: (1) Alpamayo adapted purely to camera configuration (no-snow); (2) Alpamayo adaptation + synthetic snow driving post-train  (sim2real) and (3) Alpamayo + synthetic snow driving post-train + limited real snow post-train (sim2real + real snow). 
 - In open-loop evaluation on the snow test drive, neither snow model showed a statistically significant gain over the no-snow model. sim2real's path error was 0.004 m lower (95 % CI of the gain [-0.001, 0.013]); sim2real + real snow's was 0.003 m higher ([-0.006, 0.002]) ([results](results/open_loop/results.md)).
 - We observe the same absence of significant gains from sim2real in closed loop evaluation, alongside the fact that all three models hit a car planted in their lane, in every planted-car scenario on both clips ([results](results/closed_loop/table.csv)).
-- The evidence is small: one training seed, 3 road pieces in open loop, 2 adjoining clips with one run each in closed loop. The main follow-up is a more thorough training method that keeps the original model's ability to avoid cars, then a larger test.
+- The evidence is small: one training seed, 3 road pieces in open loop, 2 adjoining clips in closed loop (10 runs per model and clip for the normal drive, one for each other scenario). The main follow-up is a more thorough training method that keeps the original model's ability to avoid cars, then a larger test.
 
 ## What I built
 
@@ -90,7 +90,7 @@ Design safeguards:
 - I changed the snow test drive once, after seeing the open-loop scores of the first one, because its road turned out to be bare. [Both results are published](results/open_loop/bare_road_test/results.md).
 - For open loop evaluation, I used paired statistics (over pieces of drive) ([derived metrics](src/boreas_cosmos_diffusion/derived_metrics.py)).
 
-Due to limited compute, I could only execute one training seed, one run per closed-loop clip, two clips, and snow doses of 5 % and 10 % in training.
+Due to limited compute, I could only execute one training seed, two closed-loop clips, and snow doses of 5 % and 10 % in training.
 
 
 ## Models and training
@@ -166,27 +166,29 @@ Each model drives the same reconstructed snow road, and I compare it with what t
 | **Progress** (`progress`) | How much of the human's full route the car had covered when scoring ended | Higher, 100 % is the full route |
 | **Distance to path** (`dist_to_gt_trajectory`) | The furthest the car got from the human's path | Lower |
 
-Scoring stops once the car is 4 m from the path. A car that is slower than the human also gets less progress, because the run ends when the recording ends.
+Scoring stops once the car is 4 m from the path or touches another car, even if it is hit from behind. A car that is slower than the human also gets less progress, because the run ends when the recording ends.
 
 ![Closed loop first clip: three models on the same reconstructed road](docs/media/closed_clip1_normal.gif)
 
-[Download mp4](docs/media/closed_clip1_normal.mp4?raw=true). **Clip 1.** Reconstructed scene, one run, other cars replay and do not react. The sim2real model falls behind the recorded car. The sim2real + real snow model drifts to the right and passes 4 m from the path at 6.6 s.
+[Download mp4](docs/media/closed_clip1_normal.mp4?raw=true). **Clip 1.** Reconstructed scene, one of 10 runs, other cars replay and do not react. In this run, the sim2real model falls behind the recorded car. The sim2real + real snow model drifts to the right and passes 4 m from the path at 6.6 s.
 
 ![Closed loop second clip: three models on the same reconstructed road](docs/media/closed_clip2_normal.gif)
 
-[Download mp4](docs/media/closed_clip2_normal.mp4?raw=true). **Clip 2.** Reconstructed scene, one run, other cars replay and do not react. At this intersection the recorded driver also slows to a crawl and stops. The sim2real model slows too. The other two drive on.
+[Download mp4](docs/media/closed_clip2_normal.mp4?raw=true). **Clip 2.** Reconstructed scene, one of 10 runs, other cars replay and do not react. At this intersection the recorded driver also slows to a crawl and stops. In this run, the sim2real model slows too and stays closer to the path than in any of its other nine runs. The other two drive on.
 
 | Model | Progress, clip 1 | Progress, clip 2 | Distance to path, clip 1 | Distance to path, clip 2 |
 |---|---|---|---|---|
-| No-snow | 100 % | 100 % | 4.3 m | 4.2 m |
-| sim2real | 60 % | 98 % | 3.3 m | 0.1 m |
-| sim2real + real snow | 30 % | 100 % | 4.0 m | 4.0 m |
+| No-snow | 97 % ± 4 % | 100 % ± 0 % | 4.1 m ± 0.5 m | 4.2 m ± 0.1 m |
+| sim2real | 61 % ± 9 % | 100 % ± 1 % | 3.5 m ± 0.3 m | 3.1 m ± 1.1 m |
+| sim2real + real snow | 31 % ± 5 % | 100 % ± 0 % | 4.0 m ± <0.1 m | 4.1 m ± 0.1 m |
 
-- **No-snow** covered the full route on both clips. It passed 4 m only after the end of the recorded path.
-- **sim2real** never got 4 m from the path. On clip 1 it fell behind the human, which is why its progress is low.
-- **sim2real + real snow** left the path early on clip 1. On clip 2 it covered the full route and passed 4 m only after the end of the path.
+Mean ± 95 % margin of error over 10 runs per model and clip, which differ only in the random seed. The margin is t × SD / √n (Student's t, n = 10, t = 2.262). It covers seed-to-seed variation on these two clips only, not other roads, days or training seeds. All runs, medians and ranges: [closed-loop runs in detail](docs/CLOSED_LOOP_RUNS.md).
 
-With two clips and one run each, this does not show which model is better ([runs](results/closed_loop/results.csv)).
+- **No-snow** covered the full route in 7 of 10 runs on clip 1 and in all 10 on clip 2. The other three ended when the car touched another car: it hit a car in front once and was hit from behind twice. In the full-route runs it passed 4 m only after the end of the recorded path.
+- **sim2real** fell behind the human in 9 of 10 runs on clip 1, which is why its progress is low there. In the other run it left the path early. On clip 2 its largest distance to the path varied from 0.1 m to 4.2 m between runs.
+- **sim2real + real snow** left the path early in all 10 runs on clip 1. On clip 2 it covered the full route in all 10, and passed 4 m only after the end of the path.
+
+On clip 1, the no-snow model covered more of the route in every run than either snow model did in any run. On clip 2, progress does not separate the models. Two clips do not show which model is better in general ([runs](results/closed_loop/normal_drive_runs.csv)).
 
 ### What if something goes wrong?
 
@@ -200,7 +202,7 @@ I then changed the same scenes to ask two questions. What if a car is stopped in
 
 [Download mp4](docs/media/closed_clip2_braking_car.mp4?raw=true). **The car ahead brakes hard.** All three models hit it, 5.6 to 7.0 s after they take over ([times](results/closed_loop/after_scored_route.txt)).
 
-The simulator keeps running after contact, so a model can drive on through the other car. Only the no-snow model stays behind the braking car.
+The simulator keeps running after contact, so a model can drive on through the other car. Only the no-snow model stays behind the braking car. The table shows one run per model and clip.
 
 | Speed at impact | Stopped car, clip 1 | Stopped car, clip 2 | Braking car, clip 1 | Braking car, clip 2 |
 |---|---|---|---|---|
@@ -230,9 +232,9 @@ In total, I tested 6 scenarios, and all associated videos are in the [gallery](d
 
 Most limitations to this mini project were due to a lack of compute resources. With more resources, more runs and more extensive finetuning can be conducted to enhance statistical validity of the results:
 
-- There is one training seed, so seed-to-seed variation is unknown.
+- There is one training seed, so the variation between training seeds is unknown.
 - The open-loop snow test has 3 pieces of one drive.
-- The closed-loop test has 2 adjoining clips of one continuous stretch, with one run each.
+- The closed-loop test has 2 adjoining clips of one continuous stretch. The normal drive has 10 runs per model and clip; the other scenarios have one.
 - The held-out segment is mostly the same streets driven the other way.
 - No test checks whether the snow models lost clear-weather driving.
 - Other cars in simulation replay their recorded paths and do not react.
@@ -252,7 +254,7 @@ The pipeline and the design are in place. The hazard results suggest that the tr
 **With more compute, using the existing code:**
 
 1. Train more seeds.
-2. Run more and longer closed-loop clips, with repeated runs.
+2. Run more and longer closed-loop clips, and repeat the planted-car scenes.
 
 **Needs new data or design:**
 

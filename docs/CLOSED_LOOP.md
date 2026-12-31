@@ -91,3 +91,5 @@ PYTHONPATH=src $BOREAS_CL_ROOT/venv_ncore/bin/python -B scripts/sim/closed_loop_
 ```
 
 Published copies are in [results/closed_loop](../results/closed_loop/report.md). `--config-dir` reads the settings from another folder.
+
+For the normal drive with 10 seeds per model and clip, see [CLOSED_LOOP_RUNS](CLOSED_LOOP_RUNS.md).
