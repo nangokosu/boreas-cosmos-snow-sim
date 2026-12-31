@@ -164,9 +164,13 @@ Each model drives the same reconstructed snow road, and we compare it with what 
 
 Scoring stops once the car is 4 m from the path. A car that is slower than the human also gets less progress, because the run ends when the recording ends.
 
+![Closed loop first clip: three models on the same reconstructed road](docs/media/closed_clip1_normal.gif)
+
+[Download mp4](docs/media/closed_clip1_normal.mp4?raw=true). **Clip 1.** Reconstructed scene, one run, other cars replay and do not react. The sim2real model falls behind the recorded car. The sim2real + real snow model drifts to the right and passes 4 m from the path at 6.6 s.
+
 ![Closed loop second clip: three models on the same reconstructed road](docs/media/closed_clip2_normal.gif)
 
-[Download mp4](docs/media/closed_clip2_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. At this intersection the recorded driver also slows to a crawl and stops. The sim2real model slows too. The other two drive on.
+[Download mp4](docs/media/closed_clip2_normal.mp4?raw=true). **Clip 2.** Reconstructed scene, one run, other cars replay and do not react. At this intersection the recorded driver also slows to a crawl and stops. The sim2real model slows too. The other two drive on.
 
 | Model | Progress, clip 1 | Progress, clip 2 | Distance to path, clip 1 | Distance to path, clip 2 |
 |---|---|---|---|---|
