@@ -5,8 +5,6 @@ This mini project documents my attempt at post-training the camera-driving polic
 
 I built the whole loop to test whether that helps on real snow: data, training, open-loop evaluation and closed-loop simulation (done via [AlpaSim](https://github.com/NVlabs/alpasim), NVIDIA's newly released platform for closed-loop autonomous driving evaluation).
 
-Code and configs are being cleaned up and will be added here; links to them open once they are.
-
 ![Closed loop on a reconstructed snow road: three models drive the same scene side by side, camera view above a top view](docs/media/closed_clip1_normal.gif)
 
 [Download mp4](docs/media/closed_clip1_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay their recorded paths and do not react. 
