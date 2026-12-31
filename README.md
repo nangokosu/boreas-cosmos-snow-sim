@@ -215,7 +215,7 @@ cd boreas-comsos-snow-sim
 uv venv -p python3.11 && uv sync --extra dev
 ```
 
-Training, synthesis with NVIDIA Cosmos 3 and simulation need Linux x86_64 with an NVIDIA GPU. A training smoke run peaked at 19465 MiB of GPU memory ([note](configs/train.yaml)).
+Training, synthesis with NVIDIA Cosmos 3 and simulation need Linux x86_64 with an NVIDIA GPU.
 
 - [Reproduce training and open-loop results](docs/REPRODUCING.md)
 - [Run the closed loop](docs/CLOSED_LOOP.md)
