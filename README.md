@@ -139,7 +139,7 @@ In total, 269 snow clips of Boreas were rendered: 142 were used for training, 54
 - **Path error (primary):** mean distance from the planned points to the path the human drove. Driving slower on the same path costs nothing. Lower is better.
 - **Pace ratio:** distance planned along that path divided by the human's. 1.0 is human pace.
 - **ADE:** distance to the human's position at the same moment. It penalises slowing down.
-- **95% CI for path error**: derived via paired bootsrapping sampling.
+- **95% CI for path error**: derived via paired bootstrapping sampling.
 
 Snow test, held-out segment, first 2 s, 305 frames in 3 pieces ([metrics](results/open_loop/metrics.csv), [derived](results/open_loop/derived_metrics.csv)). 
 
