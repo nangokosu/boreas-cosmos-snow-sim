@@ -1,7 +1,9 @@
 # Adapting a camera-only driving policy to snow with synthetic driving data from NVIDIA Cosmos 3
 
 
-This mini project documents my attempt at post-training the camera-driving policy model Alpamayo 2 Edge from NVIDIA ([model card](https://huggingface.co/nvidia/Alpamayo2-Edge)) with synthetic snow drives in a sim2real application: it is notoriously hard to collect drives in hazardous conditions for training data, so the hope is that simulation provides an answer to this bottleneck and support self driving in cities like Toronto where snow is common. NVIDIA Cosmos 3 is the world model here: I used Cosmos3-Nano, as released, to turn clear drives into snow, and post-trained a driving model on those clips. The driving model, NVIDIA's Alpamayo 2 Edge, is itself built on Cosmos 3 Edge ([model card](https://huggingface.co/nvidia/Alpamayo2-Edge)). 
+This mini project documents my attempt at post-training the camera-driving policy model Alpamayo 2 Edge from NVIDIA ([model card](https://huggingface.co/nvidia/Alpamayo2-Edge)) with synthetic snow drives in a sim2real application: it is notoriously hard to collect drives in hazardous conditions for training data, so the hope is that simulation provides an answer to this bottleneck and support self driving in cities like Toronto where snow is common. 
+
+NVIDIA Cosmos 3 is the world model here: I used Cosmos3-Nano, as released, to turn clear drives into snow, and post-trained a driving model on those clips. The driving model, NVIDIA's Alpamayo 2 Edge, is itself built on Cosmos 3 Edge ([model card](https://huggingface.co/nvidia/Alpamayo2-Edge)). 
 
 I built the whole loop to test whether that helps on real snow: data, training, open-loop evaluation and closed-loop simulation (done via [AlpaSim](https://github.com/NVlabs/alpasim), NVIDIA's newly released platform for closed-loop autonomous driving evaluation).
 
@@ -16,7 +18,7 @@ Footage from the [Boreas dataset](https://www.boreas.utias.utoronto.ca/#/boreas)
 - After adapting the Alpamayo driving model to the Boreas dataset's camera configuration, I rendered 269 snow clips from clear drives of the Boreas dataset with NVIDIA Cosmos 3 (Cosmos3-Nano) and used 142 of them to post-train the model for driving on the same route in snowy conditions. 
 - My results compare three models: (1) Alpamayo adapted purely to camera configuration (no-snow); (2) Alpamayo adaptation + synthetic snow driving post-train  (sim2real) and (3) Alpamayo + synthetic snow driving post-train + limited real snow post-train (sim2real + real snow). 
 - In open-loop evaluation on the snow test drive, neither snow model showed a statistically significant gain over the no-snow model. sim2real's path error was 0.004 m lower (95 % CI of the gain [-0.001, 0.013]); sim2real + real snow's was 0.003 m higher ([-0.006, 0.002]) ([results](results/open_loop/results.md)).
-- In closed loop evaluation, all three models hit a car planted in their lane, in every planted-car scenario on both clips ([results](results/closed_loop/table.csv)).
+- We observe the same absence of significant gains from sim2real in closed loop evaluation, alongside the fact that all three models hit a car planted in their lane, in every planted-car scenario on both clips ([results](results/closed_loop/table.csv)).
 - The evidence is small: one training seed, 3 road pieces in open loop, 2 adjoining clips with one run each in closed loop. The main follow-up is a more thorough training method that keeps the original model's ability to avoid cars, then a larger test.
 
 ## What I built
