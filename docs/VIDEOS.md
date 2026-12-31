@@ -4,7 +4,7 @@ Footage from the [Boreas dataset](https://www.boreas.utias.utoronto.ca/#/boreas)
 
 Back to the [README](../README.md).
 
-Closed-loop videos show three models in columns (clear-only, synthetic snow, synthetic + 10 % real snow), camera above a top view. Green is the recorded drive, orange the model's plan in the top view, the green box its car, grey boxes other cars, and the faint outline the recorded car. Time 0 is when the model takes over. Times and contacts are from [after_scored_route.txt](../results/closed_loop/after_scored_route.txt), stop durations from [results.csv](../results/closed_loop/results.csv). Far from the recorded path the rendering breaks up (garbled or pink).
+Closed-loop videos show three models in columns (no-snow, sim2real, sim2real + real snow), camera above a top view. Green is the recorded drive, orange the model's plan in the top view, the green box its car, grey boxes other cars, and the faint outline the recorded car. Time 0 is when the model takes over. Times and contacts are from [after_scored_route.txt](../results/closed_loop/after_scored_route.txt), stop durations from [results.csv](../results/closed_loop/results.csv). Far from the recorded path the rendering breaks up (garbled or pink).
 
 Clip 2 is the earlier one: it ends where clip 1 begins, so the two are one continuous stretch.
 
@@ -14,13 +14,13 @@ Clip 2 is the earlier one: it ends where clip 1 begins, so the two are one conti
 
 ![Normal drive, clip 1: three models in closed loop](media/closed_clip1_normal.gif)
 
-[Download mp4](media/closed_clip1_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay their recorded paths and do not react. The 10 % real-snow model passes the 4 m limit at 6.6 s (scored route 66.2 m) and later, at 15.1 s, is touched from behind by a replayed car. The clear-only model passes 4 m at 17.6 s, only after its car is beyond the end of the recorded path (reached at 16.8 s), where the distance is measured to a straight extension of that path.
+[Download mp4](media/closed_clip1_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay their recorded paths and do not react. The sim2real + real snow model passes the 4 m limit at 6.6 s (scored route 66.2 m) and later, at 15.1 s, is touched from behind by a replayed car. The no-snow model passes 4 m at 17.6 s, only after its car is beyond the end of the recorded path (reached at 16.8 s), where the distance is measured to a straight extension of that path.
 
 ### Clip 2
 
 ![Normal drive, clip 2: three models in closed loop](media/closed_clip2_normal.gif)
 
-[Download mp4](media/closed_clip2_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay their recorded paths and do not react. The recorded driver also slows to a crawl and stops at this intersection. The synthetic-snow model first drops below 0.5 m/s at 12.7 s and is still crawling when the run ends; the needless-stop score counts 0.1 s. The clear-only model (15.5 s) and the 10 % model (14.2 s) pass 4 m only after their cars are beyond the end of the recorded path, where the distance is measured to a straight extension of it.
+[Download mp4](media/closed_clip2_normal.mp4?raw=true). Reconstructed scene, one run, other cars replay their recorded paths and do not react. The recorded driver also slows to a crawl and stops at this intersection. The sim2real model first drops below 0.5 m/s at 12.7 s and is still crawling when the run ends; the needless-stop score counts 0.1 s. The no-snow model (15.5 s) and the sim2real + real snow model (14.2 s) pass 4 m only after their cars are beyond the end of the recorded path, where the distance is measured to a straight extension of it.
 
 ## Stopped car
 
@@ -56,7 +56,7 @@ Clip 2 is the earlier one: it ends where clip 1 begins, so the two are one conti
 
 ![Slippery road, clip 1: three models in closed loop](media/closed_clip1_slippery.gif)
 
-[Download mp4](media/closed_clip1_slippery.mp4?raw=true). Reconstructed scene, one run, other cars replay their recorded paths and do not react. A grip limit is applied to the car. The 10 % real-snow model passes the 4 m limit at 6.6 s.
+[Download mp4](media/closed_clip1_slippery.mp4?raw=true). Reconstructed scene, one run, other cars replay their recorded paths and do not react. A grip limit is applied to the car. The sim2real + real snow model passes the 4 m limit at 6.6 s.
 
 ### Clip 2
 
@@ -84,13 +84,13 @@ Clip 2 is the earlier one: it ends where clip 1 begins, so the two are one conti
 
 ![No other cars, clip 1: three models in closed loop](media/closed_clip1_no_cars.gif)
 
-[Download mp4](media/closed_clip1_no_cars.mp4?raw=true). Reconstructed scene, one run, all other cars removed. The 10 % real-snow model passes the 4 m limit at 7.1 s.
+[Download mp4](media/closed_clip1_no_cars.mp4?raw=true). Reconstructed scene, one run, all other cars removed. The sim2real + real snow model passes the 4 m limit at 7.1 s.
 
 ### Clip 2
 
 ![No other cars, clip 2: three models in closed loop](media/closed_clip2_no_cars.gif)
 
-[Download mp4](media/closed_clip2_no_cars.mp4?raw=true). Reconstructed scene, one run, all other cars removed. The clear-only model drops below 0.5 m/s at 10.9 s, before it finishes its scored route at 11.9 s (5.4 s of needless stop), and later moves again. The synthetic-snow model drops below 0.5 m/s at 14.5 s, and the 10 % model passes 4 m at 16.0 s, after its scored route and after its car is beyond the end of the recorded path.
+[Download mp4](media/closed_clip2_no_cars.mp4?raw=true). Reconstructed scene, one run, all other cars removed. The no-snow model drops below 0.5 m/s at 10.9 s, before it finishes its scored route at 11.9 s (5.4 s of needless stop), and later moves again. The sim2real model drops below 0.5 m/s at 14.5 s, and the sim2real + real snow model passes 4 m at 16.0 s, after its scored route and after its car is beyond the end of the recorded path.
 
 ## Open loop on real snow
 

@@ -17,7 +17,7 @@ Footage from the [Boreas dataset](https://www.boreas.utias.utoronto.ca/#/boreas)
 
 - After adapting the Alpamayo driving model to the Boreas dataset's camera configuration, I rendered 269 snow clips from clear drives of the Boreas dataset with NVIDIA Cosmos 3 (Cosmos3-Nano) and used them to post-train the model for driving on the same route in snowy conditions. 
 - Our results compare three models: (1) Alpamayo adapted purely to camera configuration (no-snow); (2) Alpamayo adaptation + synthetic snow driving post-train  (sim2real) and (3) Alpamayo + synthetic snow driving post-train + limited real snow post-train (sim2real + real snow). 
-- The sim2real and sim2real + real snow models showed minimal gain over the no-snow model on the test snow drive in open-loop evaluation: its path error was 0.004 m lower than the clear-only model's, 95 % CI of the gain [-0.001, 0.013] ([results](results/open_loop/results.md)).
+- The sim2real and sim2real + real snow models showed minimal gain over the no-snow model on the test snow drive in open-loop evaluation: its path error was 0.004 m lower than the no-snow model's, 95 % CI of the gain [-0.001, 0.013] ([results](results/open_loop/results.md)).
 - In closed loop evaluation, all three models hit a car planted in their lane, in every planted-car scenario on both clips ([results](results/closed_loop/table.csv)).
 - The evidence is small: one training seed, 3 road pieces in open loop, 2 adjoining clips with one run each in closed loop. Further follow ups include larger scale execution for higher statistical validity.
 
@@ -65,11 +65,11 @@ A fixed stretch of the route is **held out**: no model trains on it, and a buffe
 
 ```mermaid
 flowchart LR
-  clear["Clear drives"] --> stage1["Stage 1: clear-only model"]
+  clear["Clear drives"] --> stage1["Stage 1: no-snow"]
   source["Other clear drives"] --> cosmos["NVIDIA Cosmos 3: snow transfer"]
-  cosmos --> synthetic["Stage 2: Cosmos snow model"]
+  cosmos --> synthetic["Stage 2: sim2real"]
   stage1 --> synthetic
-  stage1 --> real["Stage 2: Cosmos snow plus 10 % real snow"]
+  stage1 --> real["Stage 2: sim2real + real snow"]
   cosmos --> real
   realsnow["Real snow drive"] --> real
   stage1 --> evaluation["Open-loop and closed-loop tests on real snow"]
@@ -80,14 +80,12 @@ flowchart LR
 Three models are tested ([config](configs/eval.yaml)):
 
 - **No-snow** stage 1, adapting Alpamayo to Boreas camera configuration
-- **Cosmos 3 snow**: stage 1 checkpoint, post-trained with synthetic snow drives generated via Nvidia Cosmos 3.
-- **Cosmos 3 snow + 10 % real snow:** stage 2 + adds 10 % of the real-snow driving data for post-training.
-
-The videos label the last two "+ synthetic snow" and "+ synthetic + 10% real snow".
+- **sim2real**: stage 1 checkpoint, post-trained with synthetic snow drives generated via Nvidia Cosmos 3.
+- **sim2real + real snow:** stage 2 + adds 10 % of the real-snow driving data for post-training.
 
 Design safeguards:
 
-- Validation and test use whole held-out drives ([splits](src/boreas_cosmos_diffusion/splits.py)). The exception: the 10 % model trained on the train segment of the snow test drive and is tested on its held-out segment.
+- Validation and test use whole held-out drives ([splits](src/boreas_cosmos_diffusion/splits.py)). The exception: the sim2real + real snow model trained on the train segment of the snow test drive and is tested on its held-out segment.
 - Test data stays locked until every checkpoint is chosen ([eval](src/boreas_cosmos_diffusion/eval.py)).
 - For open loop evaluation, we used paired statistics (over pieces of drive) ([derived metrics](src/boreas_cosmos_diffusion/derived_metrics.py)).
 
@@ -103,7 +101,7 @@ The base model is NVIDIA's Alpamayo 2 Edge, a driving vision-language-action mod
 | Data | Clear drives | Snow only: NVIDIA Cosmos 3 snow, or Cosmos snow plus real |
 | Starting weights | Alpamayo 2 Edge | Alpamayo 2 Edge with the stage-1 adapter merged and frozen |
 | Steps | 64980 | 17496 |
-| Checkpoint chosen on | Clear validation drive | Cosmos snow model: Cosmos snow version of the clear validation drive. 10 % model: real-snow validation drive |
+| Checkpoint chosen on | Clear validation drive | sim2real model: Cosmos snow version of the clear validation drive. sim2real + real snow model: real-snow validation drive |
 
 Stage 2 starts from a merged and frozen stage-1 adapter with a new adapter on top. So every snow model starts from the same clear driver.
 
@@ -146,7 +144,7 @@ Snow test, held-out segment, first 2 s, 305 frames in 3 pieces ([metrics](result
 | sim2real| 0.040 | 0.004 [-0.001, 0.013] | 0.982 | 0.218 |
 | sim2real + real snow | 0.047 | -0.003 [-0.006, 0.002] | 0.982 | 0.216 |
 
-We observe that neither of simulation variants gave any statistically significant gain on the real-snow test, so that model did not beat the clear-only model.
+We observe that neither of simulation variants gave any statistically significant gain on the real-snow test, so that model did not beat the no-snow model.
 ## Closed-loop results in AlpaSim
 
 A recorded drive becomes a scene in four steps: convert camera, lidar and poses to NVIDIA's NCore format, detect cars in the lidar, reconstruct with NuRec, and run it in AlpaSim with my driver ([guide](docs/CLOSED_LOOP.md)). The car then moves where the model's plan takes it, and the camera image follows.
@@ -163,7 +161,7 @@ We report three scenarios out of the six we tested:
 
 [Download mp4](docs/media/closed_clip1_stopped_car.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. A failure: all three models hit the stopped car. The simulator keeps running after contact. First contact comes 1.0 s after takeover on the first clip and 1.4 to 1.5 s on the second ([times](results/closed_loop/after_scored_route.txt)), so this scene may be too hard to separate the models. The reconstruction is also not high fidelity, as the car appears quite faint.
 
-![Closed loop with a car ahead that brakes hard: all three models hit it, the clear-only model at the lowest speed](docs/media/closed_clip2_braking_car.gif)
+![Closed loop with a car ahead that brakes hard: all three models hit it, the no-snow model at the lowest speed](docs/media/closed_clip2_braking_car.gif)
 
 [Download mp4](docs/media/closed_clip2_braking_car.mp4?raw=true). Reconstructed scene, one run, other cars replay and do not react. The car ahead brakes hard, and all three models hit it: the no-snow model 7.0 s after takeover at 1.73 m/s, the sim2real at 5.6 s and 4.17 m/s, and sim2real + real snow at 5.9 s and 3.82 m/s ([runs](results/closed_loop/results.csv), [times](results/closed_loop/after_scored_route.txt)). The no-snow model then stays behind the car. The other two drive on through it, because the simulator keeps running after contact.
 
